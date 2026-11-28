@@ -1,6 +1,5 @@
 package ca.devmesh.seerrtv.data
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -69,13 +68,9 @@ import io.ktor.serialization.kotlinx.json.json
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
-import java.security.cert.X509Certificate
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
-import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLSocketFactory
-import javax.net.ssl.X509TrustManager
 import kotlin.math.min
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -100,25 +95,6 @@ import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlin.time.Duration.Companion.milliseconds
-
-object TrustAllCerts {
-    val trustAllCerts = arrayOf<X509TrustManager>(@SuppressLint("CustomX509TrustManager")
-    object : X509TrustManager {
-        @SuppressLint("TrustAllX509TrustManager")
-        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
-        @SuppressLint("TrustAllX509TrustManager")
-        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
-        override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
-    })
-
-    fun createSSLSocketFactory(): SSLSocketFactory? = try {
-        val sslContext = SSLContext.getInstance("TLS")
-        sslContext.init(null, trustAllCerts, java.security.SecureRandom())
-        sslContext.socketFactory
-    } catch (e: Exception) {
-        throw RuntimeException("Failed to create SSL socket factory", e)
-    }
-}
 
 sealed class ApiResult<out T> {
     data class Success<out T>(
@@ -938,8 +914,6 @@ class SeerrApiService @Inject constructor(
     private fun createHttpClient(): HttpClient {
         val okHttpClient = OkHttpClient.Builder()
             .dns(Dns.SYSTEM)
-            .sslSocketFactory(TrustAllCerts.createSSLSocketFactory()!!, TrustAllCerts.trustAllCerts[0])
-            .hostnameVerifier { _, _ -> true }
             // Connecting takes well under a second when the server is up; 10 s is still generous
             // for a tunnel, and a server that is down no longer holds each splash step for 30 s.
             .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)

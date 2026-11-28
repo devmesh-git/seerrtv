@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.FileProvider
 import ca.devmesh.seerrtv.BuildConfig
-import ca.devmesh.seerrtv.data.TrustAllCerts
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.ResponseBody
@@ -56,8 +55,6 @@ class UpdateManager(
     private val updateJsonUrl: String
 ) {
     private val client = OkHttpClient.Builder()
-        .sslSocketFactory(TrustAllCerts.createSSLSocketFactory()!!, TrustAllCerts.trustAllCerts[0])
-        .hostnameVerifier { _, _ -> true }
         .build()
     private val executor = Executors.newSingleThreadExecutor()
 

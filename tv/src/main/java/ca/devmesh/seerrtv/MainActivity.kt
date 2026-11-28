@@ -52,7 +52,6 @@ import androidx.lifecycle.lifecycleScope
 import ca.devmesh.seerrtv.data.SeerrApiService
 import ca.devmesh.seerrtv.data.SeerrApiService.ApiValidationResult
 import ca.devmesh.seerrtv.data.ApiResult
-import ca.devmesh.seerrtv.data.TrustAllCerts
 import ca.devmesh.seerrtv.navigation.LocalNavController
 import ca.devmesh.seerrtv.navigation.baseRoute
 import ca.devmesh.seerrtv.navigation.rememberNavigationManager
@@ -132,11 +131,6 @@ class SeerrTV : Application() {
 
     private fun createImageLoader(): ImageLoader {
         val okHttpClient = OkHttpClient.Builder()
-            .sslSocketFactory(
-                TrustAllCerts.createSSLSocketFactory()!!,
-                TrustAllCerts.trustAllCerts[0]
-            )
-            .hostnameVerifier { _, _ -> true }
             .addInterceptor(SeerrImageAuthInterceptor())
             .build()
         val optimizedOkHttpClient = okHttpClient.newBuilder()

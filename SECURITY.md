@@ -55,7 +55,7 @@ SeerrTV:
 
 ## Known Security Limitations
 
-- The app supports self-signed certificates for local servers (development/testing only)
+- HTTPS connections require a certificate trusted by Android and valid for the configured host. For local servers, use a trusted certificate on the server or its reverse proxy.
 - Cloudflare Access credentials are stored in SharedPreferences (ensure your device is secured)
 
 ## Getting Help
