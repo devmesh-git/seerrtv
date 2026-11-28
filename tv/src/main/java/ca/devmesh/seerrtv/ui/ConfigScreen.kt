@@ -45,6 +45,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import ca.devmesh.seerrtv.data.ApiResult
 import ca.devmesh.seerrtv.data.SeerrApiService
+import ca.devmesh.seerrtv.data.ServerCertificateTrust
+import ca.devmesh.seerrtv.ui.components.UntrustedCertificateDialog
 import ca.devmesh.seerrtv.data.SeerrApiService.ApiValidationResult
 import ca.devmesh.seerrtv.data.SeerrApiService.SeerrConfig
 import ca.devmesh.seerrtv.data.SeerrApiService.ServerType
@@ -281,6 +283,8 @@ fun WizardConfigScreen(
     var password by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
+    // The server's certificate the user is being asked about; Next then trusts it and retries.
+    var untrustedCertificate by remember { mutableStateOf<ServerCertificateTrust.Untrusted?>(null) }
 
     // Initialize Jellyfin-specific state with default values
     var jellyfinHostname by remember { mutableStateOf("") }
@@ -309,6 +313,66 @@ fun WizardConfigScreen(
         }
     }
 
+    // Tests the server address; "Trust and continue" in the certificate prompt runs it again.
+    val testServer: () -> Unit = {
+        errorMessage = null
+        successMessage = null
+        // Create temporary config for testing
+        val tempConfig = SeerrConfig(
+            protocol = protocol,
+            hostname = hostname,
+            cloudflareEnabled = false,
+            cfClientId = "",
+            cfClientSecret = "",
+            authType = AuthType.ApiKey.type,
+            apiKey = "",
+            username = "",
+            password = "",
+            isSubmitted = false,
+            createdAt = ""
+        )
+        
+        CoroutineScope(Dispatchers.Main).launch {
+            val result = viewModel.testBaseConnection(tempConfig)
+            val certificate = (result as? ApiValidationResult.Error)?.untrustedCertificate
+            if (certificate != null) {
+                untrustedCertificate = certificate
+                return@launch
+            }
+            handleApiValidationResult(
+                result = result,
+                onSuccess = { serverType ->
+                    successMessage = when (serverType) {
+                        ServerType.OVERSEERR -> overseerrDetectedString
+                        ServerType.JELLYSEERR -> jellyseerrDetectedString
+                        ServerType.SEERR -> seerrDetectedString
+                        else -> successString
+                    }
+                    CoroutineScope(Dispatchers.Main).launch {
+                        delay(2000.milliseconds)
+                        successMessage = null
+                        errorMessage = null
+                        onStepChange(ConfigWizardStep.AUTH_METHOD)
+                    }
+                },
+                onError = { message ->
+                    errorMessage = message
+                },
+                onCloudflareRequired = {
+                    enableCloudflare = true
+                    successMessage = successString
+                    CoroutineScope(Dispatchers.Main).launch {
+                        delay(2000.milliseconds)
+                        successMessage = null
+                        errorMessage = null
+                        onStepChange(ConfigWizardStep.CLOUDFLARE_CONFIG)
+                    }
+                },
+                authFailedString = authFailedString
+            )
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -323,61 +387,10 @@ fun WizardConfigScreen(
                         hostname = hostname,
                         errorMessage = errorMessage,
                         successMessage = successMessage,
+                        nextButtonText = stringResource(R.string.configScreen_next),
                         onProtocolChange = { protocol = it },
                         onHostnameChange = { hostname = it },
-                        onNext = {
-                            errorMessage = null
-                            successMessage = null
-                            // Create temporary config for testing
-                            val tempConfig = SeerrConfig(
-                                protocol = protocol,
-                                hostname = hostname,
-                                cloudflareEnabled = false,
-                                cfClientId = "",
-                                cfClientSecret = "",
-                                authType = AuthType.ApiKey.type,
-                                apiKey = "",
-                                username = "",
-                                password = "",
-                                isSubmitted = false,
-                                createdAt = ""
-                            )
-                            
-                            CoroutineScope(Dispatchers.Main).launch {
-                                val result = viewModel.testBaseConnection(tempConfig)
-                                handleApiValidationResult(
-                                    result = result,
-                                    onSuccess = { serverType ->
-                                        successMessage = when (serverType) {
-                                            ServerType.OVERSEERR -> overseerrDetectedString
-                                            ServerType.JELLYSEERR -> jellyseerrDetectedString
-                                            ServerType.SEERR -> seerrDetectedString
-                                            else -> successString
-                                        }
-                                        CoroutineScope(Dispatchers.Main).launch {
-                                            delay(2000.milliseconds)
-                                            successMessage = null
-                                            errorMessage = null
-                                            onStepChange(ConfigWizardStep.AUTH_METHOD)
-                                        }
-                                    },
-                                    onError = { message ->
-                                        errorMessage = message
-                                    },
-                                    onCloudflareRequired = {
-                                        enableCloudflare = true
-                                        successMessage = successString
-                                        CoroutineScope(Dispatchers.Main).launch {
-                                            delay(2000.milliseconds)
-                                            successMessage = null
-                                            errorMessage = null
-                                            onStepChange(ConfigWizardStep.CLOUDFLARE_CONFIG)
-                                        }
-                                    },
-                                    authFailedString = authFailedString
-                                )
-                            }
-                        }
+                        onNext = testServer
                     )
                 }
                 ConfigWizardStep.CLOUDFLARE_CONFIG -> {
@@ -648,6 +661,19 @@ fun WizardConfigScreen(
         ) {
             VersionNumber(modifier = Modifier.align(Alignment.BottomStart))
         }
+
+        UntrustedCertificateDialog(
+            untrusted = untrustedCertificate,
+            onTrust = {
+                ServerCertificateTrust.trust(context, it)
+                untrustedCertificate = null
+                testServer()
+            },
+            onCancel = {
+                untrustedCertificate = null
+                errorMessage = context.getString(R.string.certificate_notTrusted)
+            }
+        )
     }
 }
 
@@ -693,6 +719,7 @@ fun ServerConnectionStep(
     hostname: String,
     errorMessage: String?,
     successMessage: String?,
+    nextButtonText: String,
     onProtocolChange: (String) -> Unit,
     onHostnameChange: (String) -> Unit,
     onNext: () -> Unit
@@ -723,7 +750,7 @@ fun ServerConnectionStep(
             isActive = false
             onNext() 
         },
-        nextButtonText = stringResource(R.string.configScreen_next),
+        nextButtonText = nextButtonText,
         nextButtonFocusRequester = nextButtonFocusRequester,
         isTitleFocusable = true,
         titleFocusRequester = titleFocusRequester
@@ -2197,6 +2224,9 @@ fun BrowserConfigScreen(
     var isPolling by remember { mutableStateOf(false) }
     var showLoginSuccessModal by remember { mutableStateOf(false) }
     var hasCompletedConfig by remember { mutableStateOf(false) }
+    // A submitted config whose server certificate the user is being asked to trust.
+    var untrustedCertificate by remember { mutableStateOf<ServerCertificateTrust.Untrusted?>(null) }
+    var configAwaitingTrust by remember { mutableStateOf<SeerrConfig?>(null) }
     val scope = rememberCoroutineScope()
     
     // Get string resources at composition time
@@ -2225,7 +2255,13 @@ fun BrowserConfigScreen(
                                 }
                                 is ApiValidationResult.Error -> {
                                     Log.e("BrowserConfigScreen", "Validation failed: ${validationResult.message}")
-                                    errorMessage = validationResult.message
+                                    val certificate = validationResult.untrustedCertificate
+                                    if (certificate != null) {
+                                        untrustedCertificate = certificate
+                                        configAwaitingTrust = newConfig
+                                    } else {
+                                        errorMessage = validationResult.message
+                                    }
                                     isPolling = false
                                     break
                                 }
@@ -2302,9 +2338,7 @@ fun BrowserConfigScreen(
         title = stringResource(R.string.configScreen_browserBasedConfiguration),
         errorMessage = errorMessage,
         successMessage = successMessage,
-        onNext = if (errorMessage != null) ({
-            onBackToSelection()
-        }) else null,
+        onNext = if (errorMessage != null) ({ onBackToSelection() }) else null,
         nextButtonText = if (errorMessage != null) stringResource(R.string.common_cancel) else null,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -2382,6 +2416,31 @@ fun BrowserConfigScreen(
             }
         }
     }
+
+    UntrustedCertificateDialog(
+        untrusted = untrustedCertificate,
+        onTrust = { certificate ->
+            ServerCertificateTrust.trust(context, certificate)
+            val pendingConfig = configAwaitingTrust
+            untrustedCertificate = null
+            configAwaitingTrust = null
+            if (pendingConfig != null) scope.launch {
+                when (val result = viewModel.validateAndSaveConfig(pendingConfig, useBrowserValidation = true)) {
+                    is ApiValidationResult.Success -> {
+                        successMessage = successString
+                        hasCompletedConfig = true
+                    }
+                    is ApiValidationResult.Error -> errorMessage = result.message
+                    is ApiValidationResult.CloudflareRequired -> errorMessage = result.message
+                }
+            }
+        },
+        onCancel = {
+            untrustedCertificate = null
+            configAwaitingTrust = null
+            errorMessage = context.getString(R.string.certificate_notTrusted)
+        }
+    )
 
     // Show login success modal if needed
     if (showLoginSuccessModal && hasCompletedConfig) {

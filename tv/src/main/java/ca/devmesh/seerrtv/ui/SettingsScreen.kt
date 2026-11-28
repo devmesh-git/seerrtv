@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import ca.devmesh.seerrtv.data.ServerCertificateTrust
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,7 +64,7 @@ enum class SettingsMenuItem {
     CONFIG_API, USER_PROFILES, APP_LANGUAGE, DISCOVERY_LANGUAGE,
     DEFAULT_STREAMING_REGION,
     FOLDER_SELECTION, CLOCK_FORMAT, TRAILER_PLAYER,
-    CHECK_FOR_UPDATE, DIAGNOSTICS, ABOUT
+    CHECK_FOR_UPDATE, CERTIFICATES, DIAGNOSTICS, ABOUT
 }
 
 /**
@@ -196,7 +197,7 @@ fun SettingsScreen(
                     val isSubMenuItem = menuItem in setOf(
                         SettingsMenuItem.CONFIG_API, SettingsMenuItem.APP_LANGUAGE,
                         SettingsMenuItem.DISCOVERY_LANGUAGE, SettingsMenuItem.DEFAULT_STREAMING_REGION,
-                        SettingsMenuItem.TRAILER_PLAYER, SettingsMenuItem.DIAGNOSTICS,
+                        SettingsMenuItem.TRAILER_PLAYER, SettingsMenuItem.CERTIFICATES, SettingsMenuItem.DIAGNOSTICS,
                         SettingsMenuItem.ABOUT
                     )
                     val isDimmed = isSelected && (isSubMenuItem && controller.isSubMenuOpen)
@@ -229,7 +230,7 @@ fun SettingsScreen(
             val subMenuItems = setOf(
                 SettingsMenuItem.CONFIG_API, SettingsMenuItem.APP_LANGUAGE,
                 SettingsMenuItem.DISCOVERY_LANGUAGE, SettingsMenuItem.DEFAULT_STREAMING_REGION,
-                SettingsMenuItem.TRAILER_PLAYER, SettingsMenuItem.DIAGNOSTICS,
+                SettingsMenuItem.TRAILER_PLAYER, SettingsMenuItem.CERTIFICATES, SettingsMenuItem.DIAGNOSTICS,
                 SettingsMenuItem.ABOUT
             )
             val isRightPanelFocused = controller.selectedItem in subMenuItems && controller.isSubMenuOpen
@@ -271,6 +272,7 @@ fun SettingsScreen(
                     description = stringResource(R.string.settingsMenu_trailerPlayerDescription)
                 )
                 controller.selectedItem == SettingsMenuItem.CHECK_FOR_UPDATE -> CheckForUpdateDetailView()
+                controller.selectedItem == SettingsMenuItem.CERTIFICATES -> CertificatesSubMenu(controller)
                 controller.selectedItem == SettingsMenuItem.DIAGNOSTICS -> DiagnosticsSubMenu(controller)
                 controller.selectedItem == SettingsMenuItem.ABOUT -> AboutSubMenu()
                 else -> SettingsRightPanelPlaceholder()
@@ -608,6 +610,13 @@ private fun buildMenuItems(controller: SettingsScreenController): List<MenuItem>
                 if (controller.useTrailerWebView) stringResource(R.string.settingsMenu_trailerPlayer_inApp) else stringResource(R.string.settingsMenu_trailerPlayer_youtubeApp)
             )
             SettingsMenuItem.CHECK_FOR_UPDATE -> MenuItem(stringResource(R.string.settingsMenu_checkForUpdateTitle), "")
+            SettingsMenuItem.CERTIFICATES -> MenuItem(
+                stringResource(R.string.settingsMenu_certificates),
+                controller.trustedCertificates.size.let { count ->
+                    if (count == 0) stringResource(R.string.certificates_none)
+                    else stringResource(R.string.certificates_count, count)
+                }
+            )
             SettingsMenuItem.DIAGNOSTICS -> MenuItem(
                 stringResource(R.string.settingsMenu_diagnostics),
                 controller.diagnosticsEntries.size.let { count ->
@@ -628,6 +637,7 @@ fun SubMenu(controller: SettingsScreenController, viewModel: ca.devmesh.seerrtv.
         stringResource(R.string.settingsMenu_discoveryMenu) -> DiscoveryLanguageSubMenu(controller)
         stringResource(R.string.settingsMenu_defaultStreamingRegion) -> DefaultStreamingRegionSubMenu(controller, viewModel)
         stringResource(R.string.settingsMenu_trailerPlayer) -> TrailerPlayerSubMenu(controller)
+        stringResource(R.string.settingsMenu_certificates) -> CertificatesSubMenu(controller)
         stringResource(R.string.settingsMenu_diagnostics) -> DiagnosticsSubMenu(controller)
         stringResource(R.string.settingsMenu_aboutMenu) -> AboutSubMenu()
         else -> {}
@@ -1280,6 +1290,7 @@ class SettingsScreenController(
         add(SettingsMenuItem.CLOCK_FORMAT)
         add(SettingsMenuItem.TRAILER_PLAYER)
         if (BuildConfig.IS_DIRECT_FLAVOR) add(SettingsMenuItem.CHECK_FOR_UPDATE)
+        add(SettingsMenuItem.CERTIFICATES)
         add(SettingsMenuItem.DIAGNOSTICS)
         add(SettingsMenuItem.ABOUT)
     }
@@ -1293,6 +1304,9 @@ class SettingsScreenController(
     var folderSelectionEnabled by mutableStateOf(SharedPreferencesUtil.isFolderSelectionEnabled(context))
     var diagnosticsEntries by mutableStateOf(ca.devmesh.seerrtv.util.DiagnosticsLog.entries(context))
     var diagnosticsConfirmingClear by mutableStateOf(false)
+    var trustedCertificates by mutableStateOf(ServerCertificateTrust.trustedCertificates(context))
+    /** The certificate whose removal is being confirmed, or null while listing. */
+    var certificatePendingRemoval: ServerCertificateTrust.TrustedCertificate? by mutableStateOf(null)
     /** Index into [diagnosticsEntries] when a single record is open, or null while listing. */
     var diagnosticsOpenIndex: Int? by mutableStateOf(null)
     /** Scroll target for the open record, driven by Up/Down. */
@@ -1360,10 +1374,15 @@ class SettingsScreenController(
         if (closeDiagnosticsDetail()) {
             return
         }
+        if (certificatePendingRemoval != null) {
+            showCertificateList(certificatePendingRemoval)
+            return
+        }
         if (isSubMenuOpen) {
             isSubMenuOpen = false
             currentSubMenu = null
             diagnosticsConfirmingClear = false
+            certificatePendingRemoval = null
         } else {
             onDismiss()
         }
@@ -1466,6 +1485,10 @@ class SettingsScreenController(
                         handleDiagnosticsEnter()
                         true
                     }
+                    isSubMenuOpen && currentSubMenu?.title == context.getString(R.string.settingsMenu_certificates) -> {
+                        handleCertificatesEnter()
+                        true
+                    }
                     isSubMenuOpen && currentSubMenu?.title == context.getString(R.string.settingsMenu_trailerPlayer) -> {
                         setTrailerWebView(subMenuSelectedIndex == 0)
                         isSubMenuOpen = false
@@ -1525,6 +1548,12 @@ class SettingsScreenController(
                         MenuItem(context.getString(R.string.settingsMenu_trailerPlayer_youtubeApp), "youtubeApp")
                     )
                 )
+                SettingsMenuItem.CERTIFICATES -> {
+                    trustedCertificates = ServerCertificateTrust.trustedCertificates(context)
+                    certificatePendingRemoval = null
+                    // An empty list has nothing to select, so the panel stays a description.
+                    if (trustedCertificates.isEmpty()) null else certificateListSubMenu()
+                }
                 SettingsMenuItem.DIAGNOSTICS -> {
                     refreshDiagnostics()
                     diagnosticsConfirmingClear = false
@@ -1554,6 +1583,51 @@ class SettingsScreenController(
             return true
         }
         return false
+    }
+
+    private fun certificateListSubMenu() = SubMenu(
+        context.getString(R.string.settingsMenu_certificates),
+        trustedCertificates.map { MenuItem(it.host, it.fingerprint) }
+    )
+
+    /** Back to the certificate list, with the cursor on [focus] when it is still there. */
+    private fun showCertificateList(focus: ServerCertificateTrust.TrustedCertificate?) {
+        certificatePendingRemoval = null
+        trustedCertificates = ServerCertificateTrust.trustedCertificates(context)
+        if (trustedCertificates.isEmpty()) {
+            isSubMenuOpen = false
+            currentSubMenu = null
+            return
+        }
+        currentSubMenu = certificateListSubMenu()
+        subMenuSelectedIndex = trustedCertificates
+            .indexOfFirst { it.host == focus?.host && it.fingerprint == focus.fingerprint }
+            .coerceAtLeast(0)
+    }
+
+    /** Enter on Trusted certificates: ask about the selected one, then keep or remove it. */
+    private fun handleCertificatesEnter() {
+        val pending = certificatePendingRemoval
+        if (pending == null) {
+            val selected = trustedCertificates.getOrNull(subMenuSelectedIndex) ?: return
+            certificatePendingRemoval = selected
+            currentSubMenu = SubMenu(
+                context.getString(R.string.settingsMenu_certificates),
+                listOf(
+                    MenuItem(context.getString(R.string.certificates_keep), "keep"),
+                    MenuItem(context.getString(R.string.certificates_remove), "remove")
+                )
+            )
+            // Land on Keep so an extra Enter cannot remove it by accident.
+            subMenuSelectedIndex = 0
+            return
+        }
+        if (currentSubMenu?.items?.getOrNull(subMenuSelectedIndex)?.value == "remove") {
+            ServerCertificateTrust.remove(context, pending)
+            showCertificateList(null)
+        } else {
+            showCertificateList(pending)
+        }
     }
 
     fun refreshDiagnostics() {
@@ -1693,6 +1767,130 @@ class SettingsScreenController(
         updateAppLanguage(selected)
         isSubMenuOpen = false
         currentSubMenu = null
+    }
+}
+
+/**
+ * Settings > Trusted certificates: server certificates the user chose to trust (a home server
+ * with a self-signed certificate). OK on one asks whether to remove it; a removed certificate is
+ * asked about again the next time the server presents it.
+ */
+@Composable
+fun CertificatesSubMenu(controller: SettingsScreenController) {
+    val certificates = controller.trustedCertificates
+    val pending = controller.certificatePendingRemoval
+    val rowsFocusable = controller.isSubMenuOpen
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(controller.subMenuSelectedIndex, rowsFocusable, pending) {
+        if (rowsFocusable && pending == null && controller.subMenuSelectedIndex in certificates.indices) {
+            listState.animateScrollToItem(controller.subMenuSelectedIndex)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
+            .fillMaxWidth()
+            .background(Color(0xFF1F2937))
+            .padding(24.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.settingsMenu_certificates),
+            style = MaterialTheme.typography.titleLarge,
+            color = Color.White,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Text(
+            text = stringResource(
+                when {
+                    certificates.isEmpty() -> R.string.certificates_emptyHint
+                    pending != null -> R.string.certificates_removeHint
+                    else -> R.string.certificates_description
+                }
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.6f),
+            modifier = Modifier.padding(bottom = 16.dp)
+        )
+
+        if (pending != null) {
+            Text(
+                text = stringResource(R.string.certificates_removePrompt, pending.host),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            CertificateSummary(pending, showFingerprint = true)
+            Spacer(modifier = Modifier.height(16.dp))
+            controller.currentSubMenu?.items.orEmpty().forEachIndexed { index, row ->
+                val isFocused = index == controller.subMenuSelectedIndex
+                Text(
+                    text = row.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (row.value == "remove") Color(0xFFF87171) else Color.White,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(if (isFocused) Color(0xFF374151) else Color.Transparent)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+            return@Column
+        }
+
+        LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
+            itemsIndexed(certificates) { index, certificate ->
+                val isFocused = rowsFocusable && index == controller.subMenuSelectedIndex
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(if (isFocused) Color(0xFF374151) else Color.Transparent)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = certificate.host,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color(0xFFBB86FC)
+                    )
+                    CertificateSummary(certificate, showFingerprint = false)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CertificateSummary(certificate: ServerCertificateTrust.TrustedCertificate, showFingerprint: Boolean) {
+    val textColor = Color.White.copy(alpha = 0.85f)
+    Text(
+        text = stringResource(R.string.certificates_issuedTo, certificate.issuedTo),
+        style = MaterialTheme.typography.bodySmall,
+        color = textColor
+    )
+    Text(
+        text = stringResource(
+            R.string.certificates_dates,
+            ServerCertificateTrust.formatDate(certificate.addedAt),
+            ServerCertificateTrust.formatDate(certificate.lastUsedAt)
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = textColor
+    )
+    val expired = certificate.expiresAt in 1 until System.currentTimeMillis()
+    Text(
+        text = stringResource(
+            if (expired) R.string.certificates_expired else R.string.certificates_expires,
+            ServerCertificateTrust.formatDate(certificate.expiresAt)
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = if (expired) Color(0xFFF59E0B) else textColor
+    )
+    if (showFingerprint) {
+        Text(
+            text = "SHA-256: " + certificate.fingerprint,
+            style = MaterialTheme.typography.bodySmall,
+            color = textColor
+        )
     }
 }
 

@@ -773,7 +773,12 @@ class SeerrApiService @Inject constructor(
 
     sealed class ApiValidationResult {
         data class Success(val serverType: ServerType) : ApiValidationResult()
-        data class Error(val message: String, val code: Int? = null) : ApiValidationResult()
+        /** [untrustedCertificate] is set when the server's certificate failed the checks and the user may trust it. */
+        data class Error(
+            val message: String,
+            val code: Int? = null,
+            val untrustedCertificate: ServerCertificateTrust.Untrusted? = null
+        ) : ApiValidationResult()
         data class CloudflareRequired(val message: String) : ApiValidationResult()
     }
 
@@ -912,7 +917,7 @@ class SeerrApiService @Inject constructor(
     }
 
     private fun createHttpClient(): HttpClient {
-        val okHttpClient = OkHttpClient.Builder()
+        val okHttpClient = ServerCertificateTrust.apply(OkHttpClient.Builder(), context)
             .dns(Dns.SYSTEM)
             // Connecting takes well under a second when the server is up; 10 s is still generous
             // for a tunnel, and a server that is down no longer holds each splash step for 30 s.
@@ -2244,7 +2249,13 @@ class SeerrApiService @Inject constructor(
                         return@withContext ApiValidationResult.Error("API endpoint not found. Please check the hostname and ensure Overseerr/Jellyseerr/Seerr is running.", 404)
                     }
                     Log.e("SeerrApiService", "Failed to connect to API: ${baseApiResponse.exception.message}")
-                    return@withContext ApiValidationResult.Error("Failed to connect to API: ${baseApiResponse.exception.message}", baseApiResponse.statusCode)
+                    // Java prints an address as "host/ip"; with only an IP that is "/10.0.0.5", so drop the bare slash.
+                    val reason = baseApiResponse.exception.message?.replace(Regex("""(^|\s)/(?=[\d\[])"""), "$1")
+                    return@withContext ApiValidationResult.Error(
+                        "Failed to connect to API: $reason",
+                        baseApiResponse.statusCode,
+                        ServerCertificateTrust.untrustedCertificateFor(baseApiResponse.exception, apiUrl.toHttpUrlOrNull()?.host)
+                    )
                 }
                 is ApiResult.Loading -> {
                     Log.e("SeerrApiService", "Unexpected loading state during base API check")
@@ -2253,7 +2264,10 @@ class SeerrApiService @Inject constructor(
             }
         } catch (e: Exception) {
             Log.e("SeerrApiService", "Connection test failed with exception", e)
-            return@withContext ApiValidationResult.Error("Connection test failed: ${e.message}")
+            return@withContext ApiValidationResult.Error(
+                "Connection test failed: ${e.message}",
+                untrustedCertificate = ServerCertificateTrust.untrustedCertificateFor(e, apiUrl.toHttpUrlOrNull()?.host)
+            )
         }
     }
 

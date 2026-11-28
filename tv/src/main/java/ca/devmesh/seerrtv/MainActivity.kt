@@ -48,10 +48,12 @@ import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import ca.devmesh.seerrtv.data.SeerrApiService
 import ca.devmesh.seerrtv.data.SeerrApiService.ApiValidationResult
 import ca.devmesh.seerrtv.data.ApiResult
+import ca.devmesh.seerrtv.data.ServerCertificateTrust
 import ca.devmesh.seerrtv.navigation.LocalNavController
 import ca.devmesh.seerrtv.navigation.baseRoute
 import ca.devmesh.seerrtv.navigation.rememberNavigationManager
@@ -130,7 +132,7 @@ class SeerrTV : Application() {
     }
 
     private fun createImageLoader(): ImageLoader {
-        val okHttpClient = OkHttpClient.Builder()
+        val okHttpClient = ServerCertificateTrust.apply(OkHttpClient.Builder(), this)
             .addInterceptor(SeerrImageAuthInterceptor())
             .build()
         val optimizedOkHttpClient = okHttpClient.newBuilder()
@@ -248,6 +250,10 @@ class MainActivity : AppCompatActivity() {
     private var apiValidationError by mutableStateOf<String?>(null)
     private var loadingSteps by mutableStateOf<List<LoadingStep>>(emptyList())
     private var showConnectionErrorDialog by mutableStateOf(false)
+    /** Set when the server's certificate failed the checks; the error dialog then offers to trust it. */
+    private var untrustedCertificate by mutableStateOf<ServerCertificateTrust.Untrusted?>(null)
+    /** Set when the server couldn't be reached at all, so the dialog says so instead of blaming credentials. */
+    private var connectionFailed by mutableStateOf(false)
     private var isAuthError by mutableStateOf(false)
     private var isAuthenticationComplete by mutableStateOf(false)
     private var showUpdateDialog by mutableStateOf(false)
@@ -628,6 +634,8 @@ class MainActivity : AppCompatActivity() {
                             "❌ Base connection failed: ${connectionResult.message}"
                         )
                         apiValidationError = connectionResult.message
+                        untrustedCertificate = connectionResult.untrustedCertificate
+                        connectionFailed = untrustedCertificate == null
                         handleAuthenticationError()
                     }
 
@@ -891,9 +899,21 @@ class MainActivity : AppCompatActivity() {
                             // Add authentication error handler for splash screen validation errors
                             AuthenticationErrorHandler(
                                 isVisible = showConnectionErrorDialog && isAuthError,
+                                title = untrustedCertificate?.let { stringResource(R.string.certificate_untrustedTitle) }
+                                    ?: if (connectionFailed) stringResource(R.string.configScreen_connectionFailed) else null,
+                                message = untrustedCertificate?.let {
+                                    stringResource(R.string.certificate_untrustedMessage, it.host)
+                                } ?: if (connectionFailed) stringResource(R.string.splashScreen_connectionFailedMessage) else null,
+                                details = untrustedCertificate?.let { ServerCertificateTrust.describe(this@MainActivity, it) }
+                                    ?: apiValidationError.takeIf { connectionFailed },
+                                retryLabel = untrustedCertificate?.let { stringResource(R.string.certificate_trustAndContinue) },
                                 onRetry = {
                                     showConnectionErrorDialog = false
                                     isAuthError = false
+                                    untrustedCertificate?.let { ServerCertificateTrust.trust(this@MainActivity, it) }
+                                    untrustedCertificate = null
+                                    connectionFailed = false
+                                    apiValidationError = null
                                     // Retry authentication by re-running validation
                                     activityScope.launch {
                                         validateConfiguration()
@@ -902,6 +922,8 @@ class MainActivity : AppCompatActivity() {
                                 onReconfigure = {
                                     showConnectionErrorDialog = false
                                     isAuthError = false
+                                    untrustedCertificate = null
+                                    connectionFailed = false
                                     // Clear config and navigate to config screen
                                     SharedPreferencesUtil.clearPendingNewProfileCreation(this@MainActivity)
                                     SharedPreferencesUtil.clearConfig(this@MainActivity)
@@ -923,7 +945,8 @@ class MainActivity : AppCompatActivity() {
                                         isAuthenticationComplete = isAuthenticationComplete,
                                         isConfigured = isConfigured,
                                         loadingSteps = loadingSteps,
-                                        apiValidationError = apiValidationError,
+                                        // The dialog explains these failures (raw error in its details); no red text under it.
+                                        apiValidationError = apiValidationError.takeIf { untrustedCertificate == null && !connectionFailed },
                                         showUpdateDialog = showUpdateDialog,
                                         updateInfoForDialog = updateInfoForDialog,
                                         onUpdateDialogClose = {

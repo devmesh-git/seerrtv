@@ -55,7 +55,7 @@ SeerrTV:
 
 ## Known Security Limitations
 
-- HTTPS connections require a certificate trusted by Android and valid for the configured host. For local servers, use a trusted certificate on the server or its reverse proxy.
+- HTTPS connections to the Overseerr/Jellyseerr/Seerr server use Android's normal certificate and hostname checks. If the server's certificate fails them (for example a self-signed certificate on a home server), the app shows the certificate's details and SHA-256 fingerprint and lets the user trust that exact certificate for that host. A different certificate is rejected and asked about again. The in-app updater always uses the strict checks.
 - Cloudflare Access credentials are stored in SharedPreferences (ensure your device is secured)
 
 ## Getting Help

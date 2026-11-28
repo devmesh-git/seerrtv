@@ -20,7 +20,12 @@ fun AuthenticationErrorDialog(
     onRetry: () -> Unit,
     onReconfigure: () -> Unit,
     selectedOption: Int = 0,
-    isVisible: Boolean
+    isVisible: Boolean,
+    title: String? = null,
+    message: String? = null,
+    details: String? = null,
+    retryLabel: String? = null,
+    reconfigureLabel: String? = null
 ) {
     // Only render the dialog when visible
     if (!isVisible) return
@@ -31,7 +36,7 @@ fun AuthenticationErrorDialog(
     ) {
         Surface(
             modifier = Modifier
-                .width(400.dp)
+                .width(if (details != null) 560.dp else 400.dp)
                 .padding(32.dp),
             shape = RoundedCornerShape(16.dp),
             color = Color(0xFF1E293B),
@@ -42,7 +47,7 @@ fun AuthenticationErrorDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = stringResource(id = R.string.configScreen_authenticationFailed),
+                    text = title ?: stringResource(id = R.string.configScreen_authenticationFailed),
                     style = MaterialTheme.typography.headlineMedium,
                     color = Color.White,
                     textAlign = TextAlign.Center
@@ -51,11 +56,22 @@ fun AuthenticationErrorDialog(
                 Spacer(modifier = Modifier.height(16.dp))
                 
                 Text(
-                    text = stringResource(id = R.string.configScreen_authFailedMessage),
+                    text = message ?: stringResource(id = R.string.configScreen_authFailedMessage),
                     style = MaterialTheme.typography.bodyLarge,
                     color = Color.White,
                     textAlign = TextAlign.Center
                 )
+
+                if (details != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = details,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFCBD5E1),
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -69,7 +85,7 @@ fun AuthenticationErrorDialog(
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
-                            text = stringResource(id = R.string.configScreen_retry),
+                            text = retryLabel ?: stringResource(id = R.string.configScreen_retry),
                             color = Color.White
                         )
                     }
@@ -80,7 +96,7 @@ fun AuthenticationErrorDialog(
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
-                            text = stringResource(id = R.string.configScreen_reconfigure),
+                            text = reconfigureLabel ?: stringResource(id = R.string.configScreen_reconfigure),
                             color = Color.White
                         )
                     }

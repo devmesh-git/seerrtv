@@ -75,10 +75,14 @@ fun SplashScreen(
     }
     
     // Update the message list when apiValidationError changes
+    var shownApiError by remember { mutableStateOf<LoadingStep?>(null) }
     LaunchedEffect(apiValidationError) {
-        if (apiValidationError != null) {
+        // A retry clears the error: drop its line so a repeat failure doesn't stack a duplicate.
+        shownApiError?.let { old -> allStatusMessages = allStatusMessages - old }
+        shownApiError = apiValidationError?.let { LoadingStep(it, LoadingStepType.ERROR) }
+        shownApiError?.let {
             Log.d("SplashScreen", "Adding API validation error: $apiValidationError")
-            allStatusMessages = allStatusMessages + LoadingStep(apiValidationError, LoadingStepType.ERROR)
+            allStatusMessages = allStatusMessages + it
         }
     }
     val context = LocalContext.current

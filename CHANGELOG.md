@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.36.0
+
+### Changed: HTTPS certificates are checked again
+
+- **Change** – Connections to your server, and the posters and images it serves, now use Android's normal certificate and hostname checks. Before, SeerrTV accepted any certificate, so anyone on the network path could pose as the server and read your sign-in. The in-app updater always uses the strict checks.
+
+- Credits to [@oudehinken53-ship-it](https://github.com/oudehinken53-ship-it) ([#23](https://github.com/devmesh-git/seerrtv/pull/23)).
+
+### Added: Trust a self-signed certificate
+
+- **Change** – If your server's certificate isn't trusted by Android, for example a home server with a self-signed certificate, SeerrTV asks before connecting, like a browser does. The prompt shows who the certificate was issued to, when it expires and its SHA-256 fingerprint. Choose **Trust and continue** to connect. Nothing needs to be installed on the TV. The certificate is trusted only for that server, and only that exact certificate: if it changes, SeerrTV asks again. The prompt appears in setup, in browser setup and when the app starts.
+
+### Added: Trusted certificates in Settings
+
+- **Change** – Settings has a new **Trusted certificates** entry that lists every certificate you chose to trust, with its server, who it was issued to, when it was added, when it was last used and when it expires. Expired certificates are marked. Press OK on one to remove it, and SeerrTV asks again the next time that server uses it. Connections already open can keep using a removed certificate for a few minutes.
+
+### Fixed: "Authentication Failed" when the server was down
+
+- **Symptom** – When the server couldn't be reached at all, the start screen said "Authentication Failed: Your credentials are not valid", with the raw error in red under it. Each **Try Again** added another copy of the red line. A server set up by IP showed with a stray slash, such as "/10.0.2.2:8443".
+
+- **Root cause** – The start screen used the credentials dialog for every connection failure, and it added the error as a new line each time without removing the old one. The slash comes from how Java prints an address with no hostname.
+
+- **Fix** – A connection failure now shows **Connection Failed** and says the server couldn't be reached, with the technical error in small text in the dialog instead of red text under it. Try Again clears the old error. The stray slash is dropped when there is only an IP; with a hostname the address still shows as host/IP.
+
+- **Verified** – On a Google TV emulator with the server stopped: the dialog, then Try Again, shows one error and an IP address with no slash. With the server back, Try Again continues to the certificate prompt and then home.
+
 ## 0.35.3
 
 ### Fixed: Movies and Series lost their place after opening a title further down

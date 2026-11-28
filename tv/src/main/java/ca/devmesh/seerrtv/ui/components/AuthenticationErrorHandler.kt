@@ -21,7 +21,12 @@ fun AuthenticationErrorHandler(
     isVisible: Boolean,
     onRetry: () -> Unit,
     onReconfigure: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    message: String? = null,
+    details: String? = null,
+    retryLabel: String? = null,
+    reconfigureLabel: String? = null
 ) {
     if (isVisible) {
         var selectedOption by remember { mutableIntStateOf(0) }
@@ -97,7 +102,12 @@ fun AuthenticationErrorHandler(
                 onRetry = { /* Do nothing, handled by key events */ },
                 onReconfigure = { /* Do nothing, handled by key events */ },
                 selectedOption = selectedOption,
-                isVisible = true
+                isVisible = true,
+                title = title,
+                message = message,
+                details = details,
+                retryLabel = retryLabel,
+                reconfigureLabel = reconfigureLabel
             )
         }
     }
