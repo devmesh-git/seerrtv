@@ -4047,9 +4047,9 @@ class SeerrApiService @Inject constructor(
             ca.devmesh.seerrtv.viewmodel.DiscoverSliderType.TMDB_NETWORK ->
                 "discover/tv/network/$dataId"
             ca.devmesh.seerrtv.viewmodel.DiscoverSliderType.TMDB_MOVIE_STREAMING_SERVICES ->
-                "discover/movies?watchProviders=$dataId"
+                streamingServicesEndpoint("discover/movies", dataId)
             ca.devmesh.seerrtv.viewmodel.DiscoverSliderType.TMDB_TV_STREAMING_SERVICES ->
-                "discover/tv?watchProviders=$dataId"
+                streamingServicesEndpoint("discover/tv", dataId)
             else -> return ApiResult.Error(Exception("Unsupported custom slider type: ${slider.type}"))
         }
 
@@ -4075,6 +4075,17 @@ class SeerrApiService @Inject constructor(
         }
     }
 
+}
+
+/**
+ * Builds a streaming-services slider URL. The slider's data is `region,providerIds`
+ * (e.g. `ES,63` or `US,8|9`); Seerr's web UI splits it into `watchRegion` and `watchProviders`.
+ * Sending it whole as `watchProviders` is rejected with a 400 by Seerr 3.5.2 (issue #24).
+ */
+internal fun streamingServicesEndpoint(path: String, data: String): String {
+    val region = data.substringBefore(',')
+    val providers = URLEncoder.encode(data.substringAfter(',', ""), StandardCharsets.UTF_8.toString())
+    return "$path?watchRegion=$region&watchProviders=$providers"
 }
 
 /**

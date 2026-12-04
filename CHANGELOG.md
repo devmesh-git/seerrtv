@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.36.1
+
+### Fixed: Streaming-service rows on the home screen failed to load
+
+- **Symptom** – On Seerr 3.5.2, home-screen rows that the server admin had set up for a streaming service (for example Filmin in Spain) showed an error instead of titles. The other rows loaded normally. Reported in [#24](https://github.com/devmesh-git/seerrtv/issues/24).
+
+- **Root cause** – The server stores such a row as a region and its providers, for example `ES,63`. SeerrTV sent that whole value as the provider list and never sent the region, so the server got an invalid provider list and rejected the request.
+
+- **Fix** – SeerrTV splits the value the way Seerr's web app does and sends the region and the providers separately.
+
+- **Verified** – On a Google TV emulator against Seerr 3.5.2: a Movie Streaming Services row for Filmin in Spain now loads its titles, and the other home rows still load.
+
+- Credits to [@Gerico-xy](https://github.com/Gerico-xy) for the report.
+
 ## 0.36.0
 
 ### Changed: HTTPS certificates are checked again
