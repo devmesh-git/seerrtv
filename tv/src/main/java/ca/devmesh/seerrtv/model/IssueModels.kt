@@ -2,6 +2,7 @@ package ca.devmesh.seerrtv.model
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import androidx.annotation.StringRes
 import ca.devmesh.seerrtv.R
 
@@ -10,8 +11,9 @@ data class Issue(
     val id: Int,
     val issueType: Int,
     val status: Int,
-    val problemSeason: Int,
-    val problemEpisode: JsonElement, // String for TV series, Int (0) for movies
+    // Seerr leaves both out of a title's mediaInfo.issues; 0 is what it sends for a movie.
+    val problemSeason: Int = 0,
+    val problemEpisode: JsonElement = JsonPrimitive(0), // String for TV series, Int (0) for movies
     val createdAt: String,
     val updatedAt: String,
     val media: MediaInfo? = null,

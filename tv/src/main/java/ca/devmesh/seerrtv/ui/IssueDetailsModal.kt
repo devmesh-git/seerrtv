@@ -362,7 +362,7 @@ private fun IssueList(
             // Action buttons - matching RequestModal style (Cancel first, then New Issue)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = if (canCreateIssues) Arrangement.SpaceBetween else Arrangement.Center
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
             ) {
                 Box(modifier = Modifier.weight(1f)) {
                     ActionButton(
@@ -489,10 +489,11 @@ private fun IssueRow(
         
         Spacer(modifier = Modifier.height(8.dp))
         
-        // Third row: Opened info
+        // Third row: Opened info. Spaced here: Android trims the spaces in "Opened " and " by ".
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 text = stringResource(R.string.issue_opened_label),

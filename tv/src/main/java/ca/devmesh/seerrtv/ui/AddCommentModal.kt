@@ -181,15 +181,8 @@ fun AddCommentModal(
                     .fillMaxHeight()
                     .width(400.dp) // Same width as IssueDetailsModal
                     .background(Color(0xFF1F2937)) // Same background as IssueDetailsModal
-                    // Take focus back if something else steals it while open. Not while the user
-                    // is in the comment field: its own handlers return focus when they leave it.
-                    .onFocusChanged { state ->
-                        if (isVisible && !state.hasFocus &&
-                            controller.currentFocus !is AddCommentFocusState.CustomComment
-                        ) {
-                            coroutineScope.launch { focusRequester.requestFocus() }
-                        }
-                    }
+                    // No take-focus-back here: the issue panel underneath does that, and two panels
+                    // doing it trade focus forever while this one closes (froze the app, ANR).
                     .focusRequester(focusRequester)
                     .focusable()
                     .onKeyEvent { event ->
