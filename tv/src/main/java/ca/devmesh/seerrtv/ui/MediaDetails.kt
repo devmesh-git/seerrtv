@@ -6,13 +6,11 @@ import android.content.Intent
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,7 +38,6 @@ import ca.devmesh.seerrtv.BuildConfig
 import ca.devmesh.seerrtv.data.ApiResult
 import ca.devmesh.seerrtv.model.Media
 import ca.devmesh.seerrtv.model.MediaDetails
-import ca.devmesh.seerrtv.model.MediaInfo
 import ca.devmesh.seerrtv.model.MediaServerType
 import ca.devmesh.seerrtv.model.MediaType
 import ca.devmesh.seerrtv.navigation.NavigationManager
@@ -70,7 +67,6 @@ import ca.devmesh.seerrtv.ui.components.processMediaStatus
 import ca.devmesh.seerrtv.ui.focus.DpadController
 import ca.devmesh.seerrtv.util.CommonUtil
 import ca.devmesh.seerrtv.util.Permission
-import ca.devmesh.seerrtv.util.PlexDeepLink
 import ca.devmesh.seerrtv.util.SharedPreferencesUtil
 import ca.devmesh.seerrtv.viewmodel.RequestViewModel
 import ca.devmesh.seerrtv.viewmodel.SeerrViewModel
@@ -93,6 +89,8 @@ import ca.devmesh.seerrtv.viewmodel.getRequestsForMedia
 import ca.devmesh.seerrtv.viewmodel.getSimilarMedia
 import ca.devmesh.seerrtv.viewmodel.isInWatchlist
 import ca.devmesh.seerrtv.viewmodel.removeFromWatchlist
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 
 /**
  * A stable state holder for the RequestActionModal to prevent recreation during recomposition
@@ -102,93 +100,6 @@ data class RequestActionState(
     val request: Request,
     var isVisible: Boolean = true
 )
-
-private fun getPlexPlayUrl(mediaInfo: MediaInfo): String? {
-    // Simplified approach - try iOSPlexUrl first (Overseerr style)
-    val iOSPlexUrl = mediaInfo.iOSPlexUrl
-    if (!iOSPlexUrl.isNullOrBlank()) {
-        val uri = iOSPlexUrl.toUri()
-        val serverId = uri.getQueryParameter("server")
-        val metadataKey = uri.getQueryParameter("metadataKey")
-        val metadataId = metadataKey?.split("/")?.lastOrNull()
-
-        if (serverId != null && metadataId != null) {
-            PlexDeepLink.build(serverId, metadataId, mediaInfo.mediaType)?.let { return it }
-        }
-    }
-
-    // Fallback to mediaUrl parsing (Jellyseerr style)
-    val mediaUrl = mediaInfo.mediaUrl
-    if (!mediaUrl.isNullOrBlank()) {
-        val uri = mediaUrl.toUri()
-        val serverId = uri.getQueryParameter("server")
-        val metadataKey = uri.getQueryParameter("metadataKey")
-        val metadataId = metadataKey?.split("/")?.lastOrNull()
-
-        if (serverId != null && metadataId != null) {
-            PlexDeepLink.build(serverId, metadataId, mediaInfo.mediaType)?.let { return it }
-        }
-    }
-
-    return null
-}
-
-private fun getJellyfinPlayUrl(mediaInfo: MediaInfo): String? {
-    // First try externalServiceId (Overseerr provides this)
-    val externalServiceId = mediaInfo.externalServiceId
-    if (externalServiceId != null) {
-        return externalServiceId.toString()
-    }
-
-    // Fallback to mediaUrl parsing (Jellyseerr style)
-    val mediaUrl = mediaInfo.mediaUrl ?: return null
-    val uri = mediaUrl.toUri()
-    val fragment = uri.fragment
-    if (fragment.isNullOrBlank()) {
-        return null
-    }
-    // Fragment is like: details?id=...&context=...&serverId=...
-    val params = fragment.substringAfter('?').split('&').associate {
-        val (k, v) = it.split('=', limit = 2).let { arr ->
-            arr[0] to arr.getOrElse(1) { "" }
-        }
-        k to v
-    }
-    val itemId = params["id"]
-    return itemId
-}
-
-private fun getEmbyPlayUrl(mediaInfo: MediaInfo): String? {
-    // Prefer mediaUrl parsing first (more reliable for both movies and series)
-    // For series, externalServiceId might point to a different entity than the playable item
-    val mediaUrl = mediaInfo.mediaUrl
-    if (!mediaUrl.isNullOrBlank()) {
-        val uri = mediaUrl.toUri()
-        val fragment = uri.fragment
-        if (!fragment.isNullOrBlank()) {
-            // Fragment is like: !/item?id=...&context=...&serverId=...
-            // or: details?id=...&context=...&serverId=...
-            val params = fragment.substringAfter('?').split('&').associate {
-                val (k, v) = it.split('=', limit = 2).let { arr ->
-                    arr[0] to arr.getOrElse(1) { "" }
-                }
-                k to v
-            }
-            val itemId = params["id"]
-            if (!itemId.isNullOrBlank()) {
-                return itemId
-            }
-        }
-    }
-
-    // Fallback to externalServiceId (Overseerr provides this)
-    val externalServiceId = mediaInfo.externalServiceId
-    if (externalServiceId != null) {
-        return externalServiceId.toString()
-    }
-
-    return null
-}
 
 /**
  * Computes a scroll offset [percent]% of the way through a scrollable range of [maxValue] pixels,
@@ -991,7 +902,6 @@ fun MediaDetails(
     // of AppFocusManager (see MediaDetailsStateManager), so there is one owner, nothing to keep in
     // step, and no echo for guard flags to suppress. Clearing the highlight when the top bar or
     // another screen takes the focus is likewise automatic — the projection reads NONE.
-
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -2814,7 +2724,6 @@ fun MediaDetails(
                         initialMediaDetails = stableInitialMediaDetails
                     )
                 }
-
 
             }
 
