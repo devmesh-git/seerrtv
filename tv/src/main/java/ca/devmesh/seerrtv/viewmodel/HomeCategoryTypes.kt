@@ -3,8 +3,6 @@ package ca.devmesh.seerrtv.viewmodel
 import android.content.Context
 import androidx.annotation.StringRes
 import ca.devmesh.seerrtv.R
-import ca.devmesh.seerrtv.model.*
-import kotlinx.coroutines.flow.*
 
 /**
  * Server-side slider type enum matching Seerr's DiscoverSliderType.
