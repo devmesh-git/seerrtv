@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.36.3
+
+### Fixed: The 4K Request button made an HD request
+
+- **Symptom** – With separate 4K Radarr or Sonarr servers, a title already available or requested in HD shows a single **4K Request** button. Pressing it showed the HD server's quality profile and, with folder selection on, the HD server's folders. Sending it did nothing visible, and the title could still be requested in 4K in Seerr. Reported in the SeerrTV Discord.
+
+- **Root cause** – The button's label and what it did on press were decided separately. The label correctly showed 4K when only 4K could be requested, but pressing the single button always opened an HD request, which went to the HD server for a title that was already in HD.
+
+- **Fix** – Both now use the same rule. A single button labelled 4K opens a 4K request, with the 4K server's profiles and folders. Titles that show separate HD and 4K buttons were not affected and work as before.
+
+- **Verified** – On a Google TV emulator against Seerr 3.5.2 with separate HD and 4K Radarr servers: on a movie already available in HD, **4K Request** sent a 4K request to the 4K Radarr with its 4K profile.
+
 ## 0.36.2
 
 ### Fixed: A title with an open issue showed an error instead of its details
