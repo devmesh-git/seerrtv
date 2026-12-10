@@ -45,6 +45,12 @@ enum class TierState {
 /**
  * Action button state data class to hold button visibility and state information
  */
+/** A single Request button stands for 4K when only the 4K tier can be requested. Label and Enter both use this. */
+fun isSingleRequestFourK(regularTier: TierState?, fourKTier: TierState?): Boolean {
+    fun TierState?.requestable() = this == TierState.REQUEST || this == TierState.REQUEST_MORE
+    return fourKTier.requestable() && !regularTier.requestable()
+}
+
 data class ActionButtonState(
     val isVisible: Boolean,
     val isSplit: Boolean,
@@ -233,9 +239,8 @@ fun ActionRequestButton(
     } else {
         // Single button layout
         // Decide which tier this single button represents
-        val isSingleFourK = (fourKState == TierState.REQUEST || fourKState == TierState.REQUEST_MORE) && 
-                           (regularState != TierState.REQUEST && regularState != TierState.REQUEST_MORE)
-        val effectiveTier = if (isSingleFourK) fourKState else (regularState ?: TierState.REQUEST)
+        val isSingleFourK = isSingleRequestFourK(regularState, fourKState)
+        val effectiveTier = (if (isSingleFourK) fourKState else regularState) ?: TierState.REQUEST
         
         Log.d("ActionRequestButton", "Single button: isSingleFourK=$isSingleFourK, effectiveTier=$effectiveTier")
         val (singleText, singleIcon, singleColor) = getTierButtonInfo(effectiveTier, context, mediaServerType)

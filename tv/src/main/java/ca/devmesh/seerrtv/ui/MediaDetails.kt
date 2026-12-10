@@ -61,6 +61,7 @@ import ca.devmesh.seerrtv.ui.components.MediaDetailsContentLayout
 import ca.devmesh.seerrtv.ui.components.MediaDetailsCarousels
 import ca.devmesh.seerrtv.ui.components.findTrailerUrl
 import ca.devmesh.seerrtv.ui.components.getActionButtonStates
+import ca.devmesh.seerrtv.ui.components.isSingleRequestFourK
 import ca.devmesh.seerrtv.ui.components.getTrailerYouTubeVideoId
 import ca.devmesh.seerrtv.ui.components.TVMessage
 import ca.devmesh.seerrtv.ui.components.processMediaStatus
@@ -1783,9 +1784,15 @@ fun MediaDetails(
                             }
 
                             FocusArea.REQUEST_SINGLE -> {
-                                // Single request maps to regular (HD) tier
-                                stateManager.is4kRequest = false
-                                modalManager.openRequest(stateManager.currentFocusArea, false, null)
+                                // The single button is the 4K one when only 4K can be requested
+                                // (e.g. HD already available); it used to always open an HD request.
+                                val request = actionButtonStates["request"]
+                                val is4k = isSingleRequestFourK(
+                                    request?.leftTier ?: request?.singleTier,
+                                    request?.rightTier
+                                )
+                                stateManager.is4kRequest = is4k
+                                modalManager.openRequest(stateManager.currentFocusArea, is4k, null)
                             }
 
                             FocusArea.MANAGE_HD -> {
