@@ -56,6 +56,8 @@ import ca.devmesh.seerrtv.ui.focus.AppFocusState
 import ca.devmesh.seerrtv.ui.focus.DpadController
 import ca.devmesh.seerrtv.ui.focus.createSettingsScreenDpadConfig
 import kotlin.time.Duration.Companion.milliseconds
+import ca.devmesh.seerrtv.data.getAuthenticatedUser
+import ca.devmesh.seerrtv.data.getRegions
 
 private const val SETTINGS_LEFT_PANEL_WIDTH_DP = 320
 private const val UPDATE_JSON_URL = "https://api.github.com/repos/devmesh-git/seerrtv/releases/latest"

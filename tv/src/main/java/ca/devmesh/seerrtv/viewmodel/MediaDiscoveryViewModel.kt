@@ -23,6 +23,23 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import android.app.Application
 import kotlin.time.Duration.Companion.milliseconds
+import ca.devmesh.seerrtv.data.browseMedia
+import ca.devmesh.seerrtv.data.discoverMoviesByGenre
+import ca.devmesh.seerrtv.data.discoverMoviesByKeyword
+import ca.devmesh.seerrtv.data.discoverMoviesByStudio
+import ca.devmesh.seerrtv.data.discoverTVByGenre
+import ca.devmesh.seerrtv.data.discoverTVByKeyword
+import ca.devmesh.seerrtv.data.discoverTVByNetwork
+import ca.devmesh.seerrtv.data.getContentRatings
+import ca.devmesh.seerrtv.data.getKeyword
+import ca.devmesh.seerrtv.data.getLanguages
+import ca.devmesh.seerrtv.data.getMovieGenresForFilters
+import ca.devmesh.seerrtv.data.getNetworks
+import ca.devmesh.seerrtv.data.getRegions
+import ca.devmesh.seerrtv.data.getTVGenresForFilters
+import ca.devmesh.seerrtv.data.getWatchProviders
+import ca.devmesh.seerrtv.data.searchKeywords
+import ca.devmesh.seerrtv.data.searchStudios
 
 @HiltViewModel
 class MediaDiscoveryViewModel @Inject constructor(

@@ -39,6 +39,7 @@ import ca.devmesh.seerrtv.model.User
 import androidx.compose.ui.res.stringResource
 import ca.devmesh.seerrtv.R
 import kotlin.time.Duration.Companion.milliseconds
+import ca.devmesh.seerrtv.data.getAuthenticatedUser
 
 enum class ManagementMode {
     LIST,

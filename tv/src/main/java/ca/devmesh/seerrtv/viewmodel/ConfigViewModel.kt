@@ -11,6 +11,15 @@ import ca.devmesh.seerrtv.util.SharedPreferencesUtil
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import ca.devmesh.seerrtv.data.checkPlexPinAuth
+import ca.devmesh.seerrtv.data.loadRadarrConfiguration
+import ca.devmesh.seerrtv.data.loadSonarrConfiguration
+import ca.devmesh.seerrtv.data.requestPlexPin
+import ca.devmesh.seerrtv.data.sanitizeConfigForApi
+import ca.devmesh.seerrtv.data.testAuth
+import ca.devmesh.seerrtv.data.testBaseConnection
+import ca.devmesh.seerrtv.data.validateApi
+import ca.devmesh.seerrtv.data.validateBaseUrl
 
 @HiltViewModel
 class ConfigViewModel @Inject constructor(

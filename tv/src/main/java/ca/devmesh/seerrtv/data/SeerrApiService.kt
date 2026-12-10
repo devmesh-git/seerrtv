@@ -2,49 +2,32 @@ package ca.devmesh.seerrtv.data
 
 import android.content.Context
 import android.util.Log
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import ca.devmesh.seerrtv.BuildConfig
 import ca.devmesh.seerrtv.R
 import ca.devmesh.seerrtv.util.AvatarUrlResolver
 import ca.devmesh.seerrtv.model.AuthType
-import ca.devmesh.seerrtv.model.BrowseModels
 import ca.devmesh.seerrtv.model.CombinedCredits
-import ca.devmesh.seerrtv.model.MediaType
-import ca.devmesh.seerrtv.model.SonarrLookupResult
 import ca.devmesh.seerrtv.model.Discover
 import ca.devmesh.seerrtv.model.Media
 import ca.devmesh.seerrtv.model.MediaDetails
 import ca.devmesh.seerrtv.model.MediaInfo
-import ca.devmesh.seerrtv.model.MediaRequestBody
 import ca.devmesh.seerrtv.model.MediaServerType
 import ca.devmesh.seerrtv.model.Movie
 import ca.devmesh.seerrtv.model.PaginatedMediaResponse
 import ca.devmesh.seerrtv.model.Person
 import ca.devmesh.seerrtv.model.PersonDetails
-import ca.devmesh.seerrtv.model.Radarr
-import ca.devmesh.seerrtv.model.RadarrResult
 import ca.devmesh.seerrtv.model.RadarrServerInfo
-import ca.devmesh.seerrtv.model.RadarrsResponse
 import ca.devmesh.seerrtv.model.RatingsCombinedResponse
 import ca.devmesh.seerrtv.model.RatingsFlatResponse
 import ca.devmesh.seerrtv.model.RatingsResponse
-import ca.devmesh.seerrtv.model.Request
-import ca.devmesh.seerrtv.model.RequestResponse
 import ca.devmesh.seerrtv.model.RottenTomatoesRating
 import ca.devmesh.seerrtv.model.SearchResponse
 import ca.devmesh.seerrtv.model.SearchResult
 import ca.devmesh.seerrtv.model.SimilarMediaItem
 import ca.devmesh.seerrtv.model.SimilarMediaResponse
-import ca.devmesh.seerrtv.model.Sonarr
-import ca.devmesh.seerrtv.model.SonarrResult
 import ca.devmesh.seerrtv.model.SonarrServerInfo
 import ca.devmesh.seerrtv.model.TV
-import ca.devmesh.seerrtv.model.Region
-import ca.devmesh.seerrtv.model.Keyword
-import ca.devmesh.seerrtv.model.ContentRating
-import ca.devmesh.seerrtv.model.Provider
 import ca.devmesh.seerrtv.util.DiagnosticsLog
 import ca.devmesh.seerrtv.util.Permission
 import ca.devmesh.seerrtv.util.SharedPreferencesUtil
@@ -58,14 +41,10 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.HttpResponse
-import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
-import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
 import io.ktor.serialization.kotlinx.json.json
-import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.Instant
@@ -73,21 +52,12 @@ import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import kotlin.reflect.KType
 import kotlin.reflect.typeOf
-import kotlinx.serialization.serializer
-import kotlin.math.min
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.subclass
@@ -95,54 +65,20 @@ import kotlinx.serialization.Serializable
 import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.OkHttpClient
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
+import kotlinx.serialization.serializer
+import kotlinx.coroutines.ensureActive
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import kotlin.time.Duration.Companion.milliseconds
-
-sealed class ApiResult<out T> {
-    data class Success<out T>(
-        val data: T,
-        val paginationInfo: PaginationInfo? = null
-    ) : ApiResult<T>()
-    data class Error(
-        val exception: Exception, 
-        val statusCode: Int? = null
-    ) : ApiResult<Nothing>()
-    // An object, not a class: a new instance per use never compared equal, so every
-    // recomposition that built one restarted effects keyed on it (e.g. CarouselSection's
-    // LaunchedEffect(apiResult), which triggers load-more).
-    data object Loading : ApiResult<Nothing>()
-}
-
-data class PaginationInfo(
-    val currentPage: Int,
-    val totalPages: Int,
-    val totalResults: Int,
-    val hasMorePages: Boolean = currentPage < totalPages,
-    val isPaginated: Boolean = true
-)
-
-internal data class MutablePaginationInfo(
-    var currentPage: Int = 1,
-    var totalPages: Int = 1,
-    var totalResults: Int = 0,
-    var hasMorePages: Boolean = currentPage < totalPages,
-    var isPaginated: Boolean = true
-) {
-    internal fun toImmutable() = PaginationInfo(
-        currentPage = currentPage,
-        totalPages = totalPages,
-        totalResults = totalResults,
-        hasMorePages = hasMorePages,
-        isPaginated = isPaginated
-    )
-}
 
 /**
  * Codec for the persisted startup caches (user info aside — that's plain prefs fields).
  * Top-level rather than a class property so the constructor's `init` seeding can run before the
  * class's own `json` property (declared further down) is initialized.
  */
-private val startupCacheJson = Json {
+internal val startupCacheJson = Json {
     ignoreUnknownKeys = true
     isLenient = true
     coerceInputValues = true
@@ -170,10 +106,10 @@ internal val seerrApiJson = Json {
 }
 
 class SeerrApiService @Inject constructor(
-    private var config: SeerrConfig,
-    private val context: Context
+    internal var config: SeerrConfig,
+    internal val context: Context
 ) {
-    private data class AuthToken(
+    internal data class AuthToken(
         val connectSid: String,
         val csrfCookieValue: String? = null,
         val xsrfToken: String? = null,
@@ -188,18 +124,18 @@ class SeerrApiService @Inject constructor(
         val remoteAvatarUrl: String? = null
     )
 
-    private var currentAuthToken: AuthToken? = null
+    internal var currentAuthToken: AuthToken? = null
     /** CSRF cookies when using API key + Seerr CSRF protection (no connect.sid). */
-    private var apiKeyCsrfCookieValue: String? = null
-    private var apiKeyXsrfToken: String? = null
+    internal var apiKeyCsrfCookieValue: String? = null
+    internal var apiKeyXsrfToken: String? = null
     // Snapshot state (not a plain var) so composables that read the current user's permissions
     // during composition — e.g. the details screen's Request-button gate — recompose when the
     // resume-time auth refresh updates them.
-    private var currentUserInfoState: UserInfo? by mutableStateOf(null)
-    private var cachedRadarrData: RadarrServerInfo? = null
-    private var cachedSonarrData: SonarrServerInfo? = null
+    internal var currentUserInfoState: UserInfo? by mutableStateOf(null)
+    internal var cachedRadarrData: RadarrServerInfo? = null
+    internal var cachedSonarrData: SonarrServerInfo? = null
 
-    private var apiUrl = buildApiUrl(config)
+    internal var apiUrl = buildApiUrl(config)
 
     init {
         // Seed in-memory startup state from the last persisted copies. Launching an external
@@ -217,7 +153,7 @@ class SeerrApiService @Inject constructor(
 
     private val paginationStates = mutableMapOf<String, MutablePaginationInfo>()
     
-    private companion object {
+    internal companion object {
         const val DEFAULT_PAGE_SIZE = 20
         /** Visible items a paged load aims for before it stops topping up (see [fetchSinglePage]). */
         const val MIN_VISIBLE_RESULTS_PER_LOAD = 12
@@ -230,77 +166,6 @@ class SeerrApiService @Inject constructor(
         const val COOKIE_CSRF = "_csrf"
         const val COOKIE_XSRF = "XSRF-TOKEN"
         val SIGN_IN_ENDPOINTS = listOf("auth/local", "auth/jellyfin", "auth/plex")
-    }
-
-    private data class ParsedSeerrCookies(
-        val connectSid: String?,
-        val csrfCookieValue: String?,
-        val xsrfToken: String?
-    )
-
-    private fun parseSeerrCookiesFromSetCookieLines(setCookies: List<String>?): ParsedSeerrCookies {
-        if (setCookies.isNullOrEmpty()) return ParsedSeerrCookies(null, null, null)
-        var newSid: String? = null
-        var newCsrf: String? = null
-        var newXsrf: String? = null
-        for (line in setCookies) {
-            val (name, rawValue) = parseSetCookieNameValue(line) ?: continue
-            when (name) {
-                COOKIE_CONNECT_SID -> newSid = rawValue
-                COOKIE_CSRF -> newCsrf = rawValue
-                COOKIE_XSRF -> newXsrf = decodeCookieValue(rawValue)
-            }
-        }
-        return ParsedSeerrCookies(newSid, newCsrf, newXsrf)
-    }
-
-    private fun HttpMethod.isUnsafe(): Boolean = when (this) {
-        HttpMethod.Post, HttpMethod.Put, HttpMethod.Patch, HttpMethod.Delete -> true
-        else -> false
-    }
-
-    /** First name=value pair from a Set-Cookie header line (before attributes). */
-    private fun parseSetCookieNameValue(setCookieLine: String): Pair<String, String>? {
-        val part = setCookieLine.trim().substringBefore(';').trim()
-        if (part.isEmpty() || !part.contains('=')) return null
-        val name = part.substringBefore('=', missingDelimiterValue = "").trim()
-        val rawValue = part.substringAfter('=', missingDelimiterValue = "").trim()
-        if (name.isEmpty()) return null
-        return name to rawValue
-    }
-
-    private fun decodeCookieValue(raw: String): String = try {
-        URLDecoder.decode(raw, StandardCharsets.UTF_8.name())
-    } catch (_: Exception) {
-        raw
-    }
-
-    /**
-     * Merge Seerr Set-Cookie headers into session or API-key CSRF state.
-     * Only used for responses from the main Seerr API (not raw third-party URLs).
-     */
-    private fun mergeCookiesFromSeerrResponse(response: HttpResponse) {
-        val parsed = parseSeerrCookiesFromSetCookieLines(response.headers.getAll(HttpHeaders.SetCookie))
-        if (parsed.connectSid == null && parsed.csrfCookieValue == null && parsed.xsrfToken == null) return
-
-        if (isSessionBasedAuth(config.getAuthType())) {
-            val existing = currentAuthToken ?: return
-            currentAuthToken = existing.copy(
-                connectSid = parsed.connectSid ?: existing.connectSid,
-                csrfCookieValue = parsed.csrfCookieValue ?: existing.csrfCookieValue,
-                xsrfToken = parsed.xsrfToken ?: existing.xsrfToken
-            )
-        } else if (config.getAuthType() == AuthType.ApiKey) {
-            if (parsed.csrfCookieValue != null) apiKeyCsrfCookieValue = parsed.csrfCookieValue
-            if (parsed.xsrfToken != null) apiKeyXsrfToken = parsed.xsrfToken
-        }
-    }
-
-    private fun buildSessionCookieHeader(token: AuthToken): String {
-        val parts = mutableListOf<String>()
-        parts.add("$COOKIE_CONNECT_SID=${token.connectSid}")
-        token.csrfCookieValue?.let { v -> parts.add("$COOKIE_CSRF=$v") }
-        return parts.joinToString("; ")
     }
 
     private fun HttpRequestBuilder.applySeerrAuthHeaders(endpoint: String, raw: Boolean, method: HttpMethod) {
@@ -369,7 +234,7 @@ class SeerrApiService @Inject constructor(
     private var publicSettingsCache: Pair<Long, PublicSettingsResponse>? = null
     private val publicSettingsLock = Mutex()
 
-    private suspend fun getPublicSettings(): ApiResult<PublicSettingsResponse> {
+    internal suspend fun getPublicSettings(): ApiResult<PublicSettingsResponse> {
         publicSettingsLock.lock()
         try {
             publicSettingsCache
@@ -411,7 +276,7 @@ class SeerrApiService @Inject constructor(
         visibility.isHidden(this?.status, this?.status4k, mediaType ?: this?.mediaType, policy)
 
     /** Drops titles the current user must not see. Mirrors Seerr's ListView/MediaSlider/useDiscover. */
-    private fun List<Media>.applyVisibility(policy: VisibilityPolicy = VisibilityPolicy.DISCOVER): List<Media> {
+    internal fun List<Media>.applyVisibility(policy: VisibilityPolicy = VisibilityPolicy.DISCOVER): List<Media> {
         val visibility = currentVisibility()
         if (policy == VisibilityPolicy.NONE || visibility.hidesNothing()) return this
         return filterNot { media ->
@@ -425,36 +290,24 @@ class SeerrApiService @Inject constructor(
     }
 
     @JvmName("applyVisibilityToSearchResults")
-    private fun List<SearchResult>.applyVisibility(policy: VisibilityPolicy = VisibilityPolicy.SEARCH): List<SearchResult> {
+    internal fun List<SearchResult>.applyVisibility(policy: VisibilityPolicy = VisibilityPolicy.SEARCH): List<SearchResult> {
         val visibility = currentVisibility()
         if (policy == VisibilityPolicy.NONE || visibility.hidesNothing()) return this
         return filterNot { it.mediaInfo.isHiddenBy(visibility, policy, it.mediaType) }
     }
 
     @JvmName("applyVisibilityToSimilarMedia")
-    private fun List<SimilarMediaItem>.applyVisibility(policy: VisibilityPolicy = VisibilityPolicy.DISCOVER): List<SimilarMediaItem> {
+    internal fun List<SimilarMediaItem>.applyVisibility(policy: VisibilityPolicy = VisibilityPolicy.DISCOVER): List<SimilarMediaItem> {
         val visibility = currentVisibility()
         if (policy == VisibilityPolicy.NONE || visibility.hidesNothing()) return this
         return filterNot { it.mediaInfo.isHiddenBy(visibility, policy, it.mediaType) }
     }
 
-    private fun Discover.withVisibleResults(policy: VisibilityPolicy = VisibilityPolicy.DISCOVER): Discover =
+    internal fun Discover.withVisibleResults(policy: VisibilityPolicy = VisibilityPolicy.DISCOVER): Discover =
         copy(results = results.applyVisibility(policy))
 
-    private fun SimilarMediaResponse.withVisibleResults(policy: VisibilityPolicy = VisibilityPolicy.DISCOVER): SimilarMediaResponse =
+    internal fun SimilarMediaResponse.withVisibleResults(policy: VisibilityPolicy = VisibilityPolicy.DISCOVER): SimilarMediaResponse =
         copy(results = results.applyVisibility(policy))
-
-    /**
-     * Returns a copy of the config with hostname and protocol sanitized for API use.
-     * Use this before validation and before updateConfig/save so we clean bad input
-     * (pasted URLs, spaces, wrong protocol) instead of only failing.
-     */
-    fun sanitizeConfigForApi(config: SeerrConfig): SeerrConfig {
-        return config.copy(
-            protocol = SharedPreferencesUtil.sanitizeProtocolForApi(config.protocol),
-            hostname = SharedPreferencesUtil.sanitizeHostnameForApi(config.hostname, stripPort = false)
-        )
-    }
 
     /**
      * Builds the `/api/v1` base URL from a config.
@@ -481,33 +334,6 @@ class SeerrApiService @Inject constructor(
         require(parsed != null) { "Invalid server URL. Please check the hostname and protocol." }
 
         return url
-    }
-
-    /**
-     * Validate a SeerrConfig's base URL before attempting to save or use it.
-     * Validation is done on a sanitized copy (whitespace collapsed, protocol/path stripped)
-     * so we accept fixable input; if still invalid after sanitization, returns an error message.
-     *
-     * @return null if valid, or a user-friendly error message if invalid.
-     */
-    fun validateBaseUrl(config: SeerrConfig): String? {
-        val sanitized = sanitizeConfigForApi(config)
-        val hostname = sanitized.hostname
-        if (hostname.isBlank()) {
-            return "Server hostname cannot be empty."
-        }
-
-        val url = "${sanitized.protocol}://$hostname/api/v1"
-        val parsed = url.toHttpUrlOrNull()
-        if (parsed == null) {
-            Log.e("SeerrApiService", "Invalid API base URL during validation: $url")
-        }
-
-        return if (parsed == null) {
-            "Server address is invalid. Please use a valid URL like https://example.com."
-        } else {
-            null
-        }
     }
 
     fun getCurrentUserInfo(): UserInfo? = currentUserInfoState
@@ -566,110 +392,6 @@ class SeerrApiService @Inject constructor(
             }
         }
         return builder.build()
-    }
-
-    /** Rebuilds the Radarr cache persisted by [loadRadarrConfiguration]; null when none saved or unreadable. */
-    private fun restoreSavedRadarrData(): RadarrServerInfo? {
-        val raw = SharedPreferencesUtil.getRadarrCacheJson(context) ?: return null
-        val persisted = runCatching {
-            startupCacheJson.decodeFromString<ca.devmesh.seerrtv.model.PersistedRadarrCache>(raw)
-        }.getOrNull() ?: return null
-        if (persisted.allServers.isEmpty()) return null
-        return RadarrServerInfo(
-            allServers = persisted.allServers,
-            defaultServer = persisted.allServers.find { it.server.id == persisted.defaultServerId }
-                ?: persisted.allServers.firstOrNull()
-        )
-    }
-
-    /** Rebuilds the Sonarr cache persisted by [loadSonarrConfiguration]; null when none saved or unreadable. */
-    private fun restoreSavedSonarrData(): SonarrServerInfo? {
-        val raw = SharedPreferencesUtil.getSonarrCacheJson(context) ?: return null
-        val persisted = runCatching {
-            startupCacheJson.decodeFromString<ca.devmesh.seerrtv.model.PersistedSonarrCache>(raw)
-        }.getOrNull() ?: return null
-        if (persisted.allServers.isEmpty()) return null
-        return SonarrServerInfo(
-            allServers = persisted.allServers,
-            defaultServer = persisted.allServers.find { it.server.id == persisted.defaultServerId }
-                ?: persisted.allServers.firstOrNull()
-        )
-    }
-
-    /** Persists the freshly loaded Radarr configuration for [restoreSavedRadarrData]. Never throws. */
-    private fun persistRadarrCache(servers: List<Radarr>, defaultServer: Radarr?) {
-        runCatching {
-            SharedPreferencesUtil.saveRadarrCacheJson(
-                context,
-                startupCacheJson.encodeToString(
-                    ca.devmesh.seerrtv.model.PersistedRadarrCache(servers, defaultServer?.server?.id)
-                )
-            )
-        }
-    }
-
-    /** Persists the freshly loaded Sonarr configuration for [restoreSavedSonarrData]. Never throws. */
-    private fun persistSonarrCache(servers: List<Sonarr>, defaultServer: Sonarr?) {
-        runCatching {
-            SharedPreferencesUtil.saveSonarrCacheJson(
-                context,
-                startupCacheJson.encodeToString(
-                    ca.devmesh.seerrtv.model.PersistedSonarrCache(servers, defaultServer?.server?.id)
-                )
-            )
-        }
-    }
-
-    /** Rebuilds [UserInfo] from the values [persistAuthenticatedUser] saved; null when none saved. */
-    private fun restoreSavedUserInfo(): UserInfo? {
-        val id = SharedPreferencesUtil.getSavedUserId(context) ?: return null
-        val permissions = SharedPreferencesUtil.getSavedUserPermissions(context, id) ?: return null
-        return UserInfo(
-            id = id,
-            displayName = SharedPreferencesUtil.getUserDisplayName(context).orEmpty(),
-            permissions = permissions,
-            remoteAvatarUrl = SharedPreferencesUtil.getRemoteAvatarUrl(context)
-        )
-    }
-
-    private fun persistAuthenticatedUser(user: ca.devmesh.seerrtv.model.User) {
-        val remoteAvatarUrl = resolveAvatarImageUrl(user.avatar)
-        // Never degrade known permissions to 0 when a refreshed auth/me payload has no readable
-        // permissions value (missing field, or a value SafeIntSerializer could not decode).
-        // Treating that as 0 silently hid the Request button after every app resume — e.g. after
-        // returning from the external YouTube trailer player, which triggers the ON_RESUME token
-        // check that re-persists the user.
-        val lastKnownPermissions = currentUserInfoState?.takeIf { it.id == user.id }?.permissions
-            ?: SharedPreferencesUtil.getSavedUserPermissions(context, user.id)
-        val resolvedPermissions = resolveRefreshedPermissions(user.permissions, lastKnownPermissions)
-        if (user.permissions == null && lastKnownPermissions != null) {
-            DiagnosticsLog.record(
-                context = context,
-                category = context.getString(R.string.diagnostics_categorySignIn),
-                summary = "auth/me had no readable permissions value; kept last known value",
-                detail = "The server's auth/me response did not contain a readable integer " +
-                    "permissions value. The app kept the last known value " +
-                    "($lastKnownPermissions) instead of treating the user as having no " +
-                    "permissions, which would hide the Request button."
-            )
-        }
-        currentUserInfoState = UserInfo(
-            id = user.id,
-            displayName = user.displayName,
-            permissions = resolvedPermissions,
-            avatar = user.avatar,
-            remoteAvatarUrl = remoteAvatarUrl
-        )
-        SharedPreferencesUtil.saveUserInfo(
-            context,
-            user.id,
-            user.displayName,
-            resolvedPermissions,
-            remoteAvatarUrl
-        )
-        // Published last: consumers keyed on this refetch per-user-filtered data, so it must only
-        // change once the session is fully authenticated as this user.
-        _authenticatedUserId.value = user.id
     }
 
     fun getAuthType(): AuthType = config.getAuthType()
@@ -772,7 +494,7 @@ class SeerrApiService @Inject constructor(
         UNKNOWN
     }
 
-    private var serverType: ServerType = ServerType.UNKNOWN
+    internal var serverType: ServerType = ServerType.UNKNOWN
 
     /**
      * Bumped every time [updateConfig] switches to a different Seerr connection — another server,
@@ -785,7 +507,7 @@ class SeerrApiService @Inject constructor(
      * an account that may see them would otherwise keep showing the filtered list until the 5
      * minute cache expired or the user manually refreshed.
      */
-    private val _authenticatedUserId = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
+    internal val _authenticatedUserId = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
 
     /**
      * The Seerr user id the current session is authenticated as, or null while unauthenticated.
@@ -846,39 +568,32 @@ class SeerrApiService @Inject constructor(
         val clientIdentifier: String
     )
 
-    @Serializable
-    private data class WatchlistRequestBody(
-        val tmdbId: Int,
-        val mediaType: String,
-        val title: String? = null
-    )
-
-    private val json = seerrApiJson
+    internal val json = seerrApiJson
 
     private val clientLock = Any()
     private var httpClient: HttpClient? = null
 
     /** Lazily created on first request to reduce Application/startup class-loading cost. */
-    private val client: HttpClient
+    internal val client: HttpClient
         get() = synchronized(clientLock) {
             httpClient ?: createHttpClient().also { httpClient = it }
         }
 
     // Cache for discover/genreslider responses (home-screen genre carousel; scoped by discovery language)
-    private var cachedMovieGenreSlider: List<GenreResponse>? = null
-    private var cachedTVGenreSlider: List<GenreResponse>? = null
-    private var cachedMovieGenreSliderLanguage: String? = null
-    private var cachedTVGenreSliderLanguage: String? = null
+    internal var cachedMovieGenreSlider: List<GenreResponse>? = null
+    internal var cachedTVGenreSlider: List<GenreResponse>? = null
+    internal var cachedMovieGenreSliderLanguage: String? = null
+    internal var cachedTVGenreSliderLanguage: String? = null
     
     // Predefined lists of studio and network IDs from requirements
-    private val studioIds = listOf(2, 127928, 34, 174, 33, 4, 3, 521, 420, 9993, 41077)
-    private val networkIds = listOf(213, 2739, 1024, 2552, 453, 49, 4353, 2, 19, 359, 174, 67, 318, 71, 6, 16, 4330, 4, 56, 80, 13, 3353)
+    internal val studioIds = listOf(2, 127928, 34, 174, 33, 4, 3, 521, 420, 9993, 41077)
+    internal val networkIds = listOf(213, 2739, 1024, 2552, 453, 49, 4353, 2, 19, 359, 174, 67, 318, 71, 6, 16, 4330, 4, 56, 80, 13, 3353)
     
     // Cache for studios and networks data
-    private val cachedStudios = java.util.concurrent.ConcurrentHashMap<Int, StudioResponse>()
-    private val cachedNetworks = java.util.concurrent.ConcurrentHashMap<Int, NetworkResponse>()
+    internal val cachedStudios = java.util.concurrent.ConcurrentHashMap<Int, StudioResponse>()
+    internal val cachedNetworks = java.util.concurrent.ConcurrentHashMap<Int, NetworkResponse>()
 
-    private var mediaServerType: MediaServerType = MediaServerType.NOT_CONFIGURED
+    internal var mediaServerType: MediaServerType = MediaServerType.NOT_CONFIGURED
 
     init {
         Log.d("SeerrApiService", "Initializing API Service:")
@@ -988,7 +703,7 @@ class SeerrApiService @Inject constructor(
         return executeApiCall("issue/$issueId/comment", HttpMethod.Post, body)
     }
 
-    private suspend inline fun <reified T> executeApiCall(
+    internal suspend inline fun <reified T> executeApiCall(
         endpoint: String,
         method: HttpMethod = HttpMethod.Get,
         body: String? = null,
@@ -1003,7 +718,7 @@ class SeerrApiService @Inject constructor(
      * Sends one request and decodes the response as [type]. Not inline (unlike the reified
      * wrapper above), so it can call itself to retry once after signing in again.
      */
-    private suspend fun executeApiCall(
+    internal suspend fun executeApiCall(
         endpoint: String,
         method: HttpMethod,
         body: String?,
@@ -1180,216 +895,10 @@ class SeerrApiService @Inject constructor(
         }
     }
 
-    /**
-     * Check if the authentication type uses session-based authentication (cookies)
-     */
-    private fun isSessionBasedAuth(authType: AuthType): Boolean {
-        return authType in listOf(AuthType.LocalUser, AuthType.Jellyfin, AuthType.Emby, AuthType.Plex)
-    }
-
-    /**
-     * Check if the response indicates an authentication error
-     */
-    private fun isAuthenticationError(statusCode: Int, errorBody: String): Boolean {
-        if (statusCode == 403 && errorBody.contains("invalid csrf token", ignoreCase = true)) {
-            return false
-        }
-        // Status only: matching words like "login" in the body re-sent failed requests (a POST twice).
-        // Seerr answers an expired session with 403, so both codes count.
-        return statusCode == 401 || statusCode == 403
-    }
-
     private val sessionRefresher = SessionRefresher(
         hasSession = { currentAuthToken != null },
         signIn = { currentAuthToken = null; login() }
     )
-
-    private suspend fun login(): ApiResult<Unit> {
-        Log.d("SeerrApiService", "🔄 Starting login process...")
-        
-        try {
-            when (config.getAuthType()) {
-                AuthType.LocalUser -> {
-                    Log.d("SeerrApiService", "🔐 Attempting local user login (username ${if (config.username.isNotBlank()) "present" else "missing"})")
-                    Log.d("SeerrApiService", "🔗 Auth endpoint: $apiUrl/auth/local")
-                    
-                    val authRequest = AuthRequest(config.username, config.password)
-                    Log.d("SeerrApiService", "📤 Sending auth request...")
-                    val authResponse = client.request {
-                        url {
-                            takeFrom("$apiUrl/auth/local")
-                        }
-                        method = HttpMethod.Post
-                        headers.append("Content-Type", "application/json; charset=utf-8")
-                        setBody(json.encodeToString(authRequest))
-                    }
-                    Log.d("SeerrApiService", "📥 Auth response received, status: ${authResponse.status}")
-                    return handleAuthResponse(authResponse)
-                }
-                AuthType.Jellyfin -> {
-                    Log.d("SeerrApiService", "Attempting Jellyfin login (username ${if (config.username.isNotBlank()) "present" else "missing"})")
-                    Log.d("SeerrApiService", "Auth endpoint: $apiUrl/auth/jellyfin")
-                    
-                    val jellyfinRequest = JellyfinAuthRequest(
-                        username = config.username,
-                        password = config.password,
-                        hostname = config.jellyfinHostname,
-                        port = config.jellyfinPort,
-                        useSsl = config.jellyfinUseSsl,
-                        urlBase = config.jellyfinUrlBase,
-                        email = config.jellyfinEmail
-                    )
-                    
-                    val authResponse = client.request {
-                        url {
-                            takeFrom("$apiUrl/auth/jellyfin")
-                        }
-                        method = HttpMethod.Post
-                        headers.append("Content-Type", "application/json; charset=utf-8")
-                        setBody(json.encodeToString(jellyfinRequest))
-                    }
-
-                    // Check if we got the "Jellyfin hostname already configured" error
-                    if (!authResponse.status.isSuccess()) {
-                        val errorBody = try {
-                            authResponse.bodyAsText()
-                        } catch (_: Exception) {
-                            ""
-                        }
-                        
-                        if (errorBody.contains("Jellyfin hostname already configured", ignoreCase = true)) {
-                            Log.d("SeerrApiService", "⚠️ Jellyfin hostname already configured, retrying with simple login...")
-                            
-                            val loginRequest = JellyfinLoginRequest(
-                                username = config.username,
-                                password = config.password
-                            )
-                            
-                            val retryResponse = client.request {
-                                url {
-                                    takeFrom("$apiUrl/auth/jellyfin")
-                                }
-                                method = HttpMethod.Post
-                                headers.append("Content-Type", "application/json; charset=utf-8")
-                                setBody(json.encodeToString(loginRequest))
-                            }
-                            
-                            return handleAuthResponse(retryResponse)
-                        }
-                        
-                        // If it's a different error, handle it normally
-                        // We need to reconstruct the response handling since we consumed the body
-                        Log.e("SeerrApiService", "Authentication failed with status ${authResponse.status.value}")
-                        Log.e("SeerrApiService", "Error details: $errorBody")
-                        return ApiResult.Error(Exception(errorBody), authResponse.status.value)
-                    }
-
-                    return handleAuthResponse(authResponse)
-                }
-                AuthType.Emby -> {
-                    Log.d("SeerrApiService", "Attempting Emby login (username ${if (config.username.isNotBlank()) "present" else "missing"})")
-                    Log.d("SeerrApiService", "Auth endpoint: $apiUrl/auth/jellyfin")
-                    
-                    val embyRequest = EmbyAuthRequest(
-                        username = config.username,
-                        password = config.password
-                    )
-                    
-                    val authResponse = client.request {
-                        url {
-                            takeFrom("$apiUrl/auth/jellyfin")
-                        }
-                        method = HttpMethod.Post
-                        headers.append("Content-Type", "application/json; charset=utf-8")
-                        setBody(json.encodeToString(embyRequest))
-                    }
-                    return handleAuthResponse(authResponse)
-                }
-                AuthType.Plex -> {
-                    Log.d("SeerrApiService", "Attempting Plex login with auth token")
-                    Log.d("SeerrApiService", "Auth endpoint: $apiUrl/auth/plex")
-                    
-                    // Log token status (without exposing the actual token)
-                    if (config.plexAuthToken.isBlank()) {
-                        Log.e("SeerrApiService", "⚠️ Plex auth token is empty or blank!")
-                        return ApiResult.Error(Exception("Plex auth token is not configured"))
-                    }
-                    Log.d("SeerrApiService", "Plex auth token present (length: ${config.plexAuthToken.length})")
-                    
-                    val authResponse = client.request {
-                        url {
-                            takeFrom("$apiUrl/auth/plex")
-                        }
-                        method = HttpMethod.Post
-                        headers.append("Content-Type", "application/json")
-                        setBody(json.encodeToString(mapOf("authToken" to config.plexAuthToken)))
-                    }
-                    return handleAuthResponse(authResponse)
-                }
-                AuthType.ApiKey -> {
-                    // API key auth doesn't need login
-                    return ApiResult.Success(Unit)
-                }
-            }
-        } catch (e: Exception) {
-            Log.e("SeerrApiService", "Login error", e)
-            return ApiResult.Error(e)
-        }
-    }
-
-    private suspend fun handleAuthResponse(authResponse: HttpResponse): ApiResult<Unit> {
-        Log.d("SeerrApiService", "Auth request sent. Response status: ${authResponse.status.value}")
-        
-        if (!authResponse.status.isSuccess()) {
-            // Log the error response for debugging but ensure no sensitive data is included
-            val errorBody = try {
-                authResponse.bodyAsText()
-                    .replace(Regex("\"email\":\"[^\"]*\""), "\"email\":\"[REDACTED]\"")
-                    .replace(Regex("\"password\":\"[^\"]*\""), "\"password\":\"[REDACTED]\"")
-            } catch (_: Exception) {
-                "Unable to read error response body"
-            }
-            Log.e("SeerrApiService", "Authentication failed with status ${authResponse.status.value}")
-            Log.e("SeerrApiService", "Error details: $errorBody")
-            return ApiResult.Error(Exception(errorBody), authResponse.status.value)
-        }
-
-        try {
-            val setCookieHeaders = authResponse.headers.getAll(HttpHeaders.SetCookie)
-            Log.d("SeerrApiService", "🍪 Set-Cookie headers found: ${setCookieHeaders?.size ?: 0}")
-            if (setCookieHeaders.isNullOrEmpty()) {
-                Log.e("SeerrApiService", "❌ No Set-Cookie headers found in response")
-                return ApiResult.Error(Exception("No session cookie received"))
-            }
-
-            val parsed = parseSeerrCookiesFromSetCookieLines(setCookieHeaders)
-            val sid = parsed.connectSid ?: run {
-                Log.e("SeerrApiService", "❌ No connect.sid cookie in ${setCookieHeaders.size} Set-Cookie header(s): ${setCookieHeaders.map { it.substringBefore('=') }}")
-                return ApiResult.Error(Exception("No session cookie received"))
-            }
-
-            Log.d("SeerrApiService", "✅ Found connect.sid cookie")
-            Log.d("SeerrApiService", "🔑 Cookie value: ${sid.take(10)}...")
-
-            apiKeyCsrfCookieValue = null
-            apiKeyXsrfToken = null
-
-            val expiryTime = Instant.now().plus(30, ChronoUnit.DAYS)
-            currentAuthToken = AuthToken(
-                connectSid = sid,
-                csrfCookieValue = parsed.csrfCookieValue,
-                xsrfToken = parsed.xsrfToken,
-                expiresAt = expiryTime
-            )
-
-            Log.d("SeerrApiService", "💾 Session token stored successfully")
-            // Return success - user info will be fetched by testAuthentication
-            return ApiResult.Success(Unit)
-        } catch (e: Exception) {
-            Log.e("SeerrApiService", "❌ Failed to process auth response", e)
-            return ApiResult.Error(e)
-        }
-    }
 
     private suspend fun handleApiException(
         e: Exception,
@@ -1469,62 +978,6 @@ class SeerrApiService @Inject constructor(
     }
 
     /**
-     * Returns the "Your Watchlist" media for the current user.
-     *
-     * This uses Overseerr/Seerr's /discover/watchlist endpoint. The watchlist API returns
-     * minimal data (tmdbId, title, mediaType) without posterPath/backdropPath. We enrich
-     * items missing poster data by fetching full details from the movie/tv endpoints.
-     */
-    suspend fun getWatchlist(reset: Boolean = false): ApiResult<List<Media>> {
-        val endpoint = "discover/watchlist"
-        if (reset) resetPaginationState(endpoint)
-        return when (val result = fetchSinglePage(endpoint)) {
-            is ApiResult.Success -> ApiResult.Success(
-                data = enrichWatchlistWithPosters(result.data.results),
-                paginationInfo = result.paginationInfo
-            )
-            is ApiResult.Error -> result
-            is ApiResult.Loading -> result
-        }
-    }
-
-    /**
-     * Fetches poster/backdrop for watchlist items that lack them.
-     * The Seerr discover/watchlist API returns only tmdbId, title, mediaType.
-     */
-    private suspend fun enrichWatchlistWithPosters(results: List<Media>): List<Media> = coroutineScope {
-        results.map { media ->
-            async {
-                val base = media.tmdbId?.let { tid ->
-                    if (tid > 0 && media.id != tid) media.copy(id = tid) else media
-                } ?: media
-                if (base.posterPath.isNullOrBlank()) {
-                    // Same sentinel as main-screen rows: tmdbId may be 0 while id is the real TMDB id.
-                    val tmdbKey =
-                        (base.tmdbId?.takeIf { it > 0 } ?: base.id.takeIf { it > 0 } ?: base.tmdbId ?: base.id).toString()
-                    when (base.mediaType.lowercase()) {
-                        "movie" -> when (val details = getMovieDetails(tmdbKey)) {
-                            is ApiResult.Success -> base.copy(
-                                posterPath = details.data.posterPath,
-                                backdropPath = details.data.backdropPath
-                            )
-                            else -> base
-                        }
-                        "tv" -> when (val details = getTVDetails(tmdbKey)) {
-                            is ApiResult.Success -> base.copy(
-                                posterPath = details.data.posterPath,
-                                backdropPath = details.data.backdropPath
-                            )
-                            else -> base
-                        }
-                        else -> base
-                    }
-                } else base
-            }
-        }.awaitAll()
-    }
-
-    /**
      * Reads the next page of a paginated discover endpoint, applying [filter] and the current
      * user's content visibility rules.
      *
@@ -1532,7 +985,7 @@ class SeerrApiService @Inject constructor(
      * (or runs out) rather than handing back a near-empty row. A page that filters down to nothing
      * still advances the page counter — otherwise the same page would be re-requested forever.
      */
-    private suspend fun fetchSinglePage(
+    internal suspend fun fetchSinglePage(
         endpoint: String,
         filter: ((Media) -> Boolean)? = null
     ): ApiResult<Discover> {
@@ -1713,97 +1166,6 @@ class SeerrApiService @Inject constructor(
         return executeApiCall(localizedEndpoint)
     }
 
-    suspend fun getRadarrs(): ApiResult<List<RadarrResult>> {
-        return executeApiCall<RadarrsResponse>("service/radarr")
-    }
-
-    suspend fun getRadarr(id: Int): ApiResult<Radarr> {
-        return executeApiCall("service/radarr/$id")
-    }
-
-    suspend fun getSonarrs(): ApiResult<List<SonarrResult>> {
-        return executeApiCall("service/sonarr")
-    }
-
-    suspend fun getSonarr(id: Int): ApiResult<Sonarr> {
-        return executeApiCall("service/sonarr/$id")
-    }
-
-    suspend fun discoverMoviesByKeyword(keywordId: String, loadMore: Boolean = false): ApiResult<Discover> {
-        if (!loadMore) {
-            resetPaginationState("movie_keywords")
-        }
-        val state = getOrCreatePaginationState("movie_keywords")
-        val locale = SharedPreferencesUtil.getDiscoveryLanguage(context)
-        // Build the endpoint string with parameters
-        val endpoint = "discover/movies"
-        val pageEndpoint = "$endpoint?keywords=$keywordId&page=${state.currentPage}"
-        val localizedEndpoint = appendDisplayLocale(pageEndpoint, locale)
-        if (BuildConfig.DEBUG) {
-            Log.d("SeerrApiService", "Fetching movies for keyword $keywordId, page ${state.currentPage}")
-        }
-        return when (val result = executeApiCall<Discover>(localizedEndpoint)) {
-            is ApiResult.Success -> {
-                // Update pagination info
-                state.totalPages = result.data.totalPages
-                state.totalResults = result.data.totalResults
-                state.hasMorePages = state.currentPage < state.totalPages
-                
-                // Only increment the page counter after a successful API call with results
-                if (state.hasMorePages && result.data.results.isNotEmpty()) {
-                    if (BuildConfig.DEBUG) {
-                        Log.d("SeerrApiService", "Successfully loaded keyword page ${state.currentPage}, incrementing to next page")
-                    }
-                    state.currentPage++
-                } else {
-                    if (BuildConfig.DEBUG) {
-                        Log.d("SeerrApiService", "Not incrementing keyword page: hasMore=${state.hasMorePages}, results=${result.data.results.size}")
-                    }
-                }
-                
-                ApiResult.Success(result.data.withVisibleResults(), state.toImmutable())
-            }
-            is ApiResult.Error -> result
-            is ApiResult.Loading -> result
-        }
-    }
-
-    suspend fun discoverTVByKeyword(keywordId: String, loadMore: Boolean = false): ApiResult<Discover> {
-        if (!loadMore) {
-            resetPaginationState("tv_keywords")
-        }
-        val state = getOrCreatePaginationState("tv_keywords")
-        val locale = SharedPreferencesUtil.getDiscoveryLanguage(context)
-        // Build the endpoint string with parameters
-        val endpoint = "discover/tv"
-        val pageEndpoint = "$endpoint?keywords=$keywordId&page=${state.currentPage}"
-        val localizedEndpoint = appendDisplayLocale(pageEndpoint, locale)
-        return when (val result = executeApiCall<Discover>(localizedEndpoint)) {
-            is ApiResult.Success -> {
-                // Update pagination info
-                state.totalPages = result.data.totalPages
-                state.totalResults = result.data.totalResults
-                state.hasMorePages = state.currentPage < state.totalPages
-                
-                // Only increment the page counter after a successful API call with results
-                if (state.hasMorePages && result.data.results.isNotEmpty()) {
-                    if (BuildConfig.DEBUG) {
-                        Log.d("SeerrApiService", "Successfully loaded keyword page ${state.currentPage}, incrementing to next page")
-                    }
-                    state.currentPage++
-                } else {
-                    if (BuildConfig.DEBUG) {
-                        Log.d("SeerrApiService", "Not incrementing keyword page: hasMore=${state.hasMorePages}, results=${result.data.results.size}")
-                    }
-                }
-                
-                ApiResult.Success(result.data.withVisibleResults(), state.toImmutable())
-            }
-            is ApiResult.Error -> result
-            is ApiResult.Loading -> result
-        }
-    }
-
     suspend fun getRatingsData(mediaId: String, mediaType: String): ApiResult<RatingsResponse> {
         val ratingsEndpoint = when (mediaType.lowercase()) {
             "movie" -> "ratingscombined"
@@ -1853,12 +1215,6 @@ class SeerrApiService @Inject constructor(
         
         if (BuildConfig.DEBUG) Log.d("SeerrApiService", "Ratings API response: $result")
         return result
-    }
-
-    suspend fun requestMedia(requestBody: MediaRequestBody): ApiResult<Boolean> {
-        val jsonPayload = json.encodeToString(requestBody)
-        Log.d("SeerrApiService", "Request Media Payload: $jsonPayload")
-        return executeApiCall("request", HttpMethod.Post, jsonPayload)
     }
 
     suspend fun getSetupId(): ApiResult<SetupIdResponse> {
@@ -1920,17 +1276,6 @@ class SeerrApiService @Inject constructor(
         return executeApiCall(localizedEndpoint)
     }
 
-    private fun <T, R> ApiResult<T>.mapData(transform: (T) -> R): ApiResult<R> {
-        return when (this) {
-            is ApiResult.Success -> ApiResult.Success(
-                data = transform(data),
-                paginationInfo = paginationInfo
-            )
-            is ApiResult.Error -> this
-            is ApiResult.Loading -> this
-        }
-    }
-
     /**
      * Strips anything user-identifying from a URL before it goes into the diagnostics log.
      *
@@ -1943,273 +1288,6 @@ class SeerrApiService @Inject constructor(
         val withoutOrigin = Regex("^[a-zA-Z][a-zA-Z0-9+.\\-]*://[^/]*").replace(url, "<server>")
         return Regex("([?&](?:apiKey|api_key|token|authToken|password|secret)=)[^&]*", RegexOption.IGNORE_CASE)
             .replace(withoutOrigin, "$1<redacted>")
-    }
-
-    private fun String.encodeForOverseerr(): String {
-        return URLEncoder.encode(this, StandardCharsets.UTF_8.toString())
-            .replace("+", "%20") // Replace + with %20 for spaces
-            .replace("*", "%2A") // Replace * with %2A for asterisks
-    }
-
-
-    suspend fun testBaseConnection(): ApiValidationResult = withContext(Dispatchers.IO) {
-        Log.d("SeerrApiService", "Testing base API endpoint: $apiUrl")
-        try {
-            val baseApiResponse = executeApiCall<HttpResponse>(apiUrl, HttpMethod.Get, raw = true)
-            when (baseApiResponse) {
-                is ApiResult.Success -> {
-                    val response = baseApiResponse.data
-                    // Check for Cloudflare first
-                    if (response.status.value == 403 && response.headers["server"]?.contains("cloudflare", ignoreCase = true) == true) {
-                        Log.d("SeerrApiService", "Cloudflare protection detected")
-                        val config = SharedPreferencesUtil.getConfig(context)
-                        if (config?.cloudflareEnabled == true && 
-                            config.cfClientId.isNotBlank() && 
-                            config.cfClientSecret.isNotBlank()) {
-                            Log.d("SeerrApiService", "Retrying with Cloudflare credentials")
-                            // Retry with Cloudflare headers
-                            val cfResponse = client.request {
-                                url {
-                                    takeFrom(apiUrl)
-                                }
-                                method = HttpMethod.Get
-                                header("CF-Access-Client-Id", config.cfClientId)
-                                header("CF-Access-Client-Secret", config.cfClientSecret)
-                            }
-                            if (!cfResponse.status.isSuccess()) {
-                                Log.e("SeerrApiService", "Cloudflare authentication failed: ${cfResponse.status.value}")
-                                return@withContext ApiValidationResult.Error("Failed to connect with Cloudflare credentials", cfResponse.status.value)
-                            }
-                        } else {
-                            Log.e("SeerrApiService", "Cloudflare protection detected but credentials not configured")
-                            return@withContext ApiValidationResult.CloudflareRequired("Cloudflare protection detected but credentials not configured")
-                        }
-                    }
-
-                    // Check Content-Type header
-                    val contentType = response.headers["Content-Type"] ?: response.headers["content-type"]
-                    if (contentType?.contains("application/json", ignoreCase = true) != true) {
-                        Log.e("SeerrApiService", "Invalid content type received: $contentType")
-                        return@withContext ApiValidationResult.Error("The provided address does not appear to be a valid Overseerr/Jellyseerr/Seerr server")
-                    }
-                    
-                    try {
-                        val apiResponse = json.decodeFromString<OverseerrApiResponse>(response.bodyAsText())
-                        Log.d("SeerrApiService", "API response parsed successfully: ${apiResponse.api} v${apiResponse.version}")
-                        if (apiResponse.api !in listOf("Overseerr API", "Jellyseerr API", "Seerr API")) {
-                            Log.e("SeerrApiService", "Invalid API response: ${apiResponse.api}")
-                            return@withContext ApiValidationResult.Error("Invalid API response", response.status.value)
-                        }
-                        
-                        // Detect server type from API response
-                        val detectedServerType = when (apiResponse.api) {
-                            "Jellyseerr API" -> ServerType.JELLYSEERR
-                            "Seerr API" -> ServerType.SEERR
-                            else -> {
-                                // For Overseerr or when we need additional verification
-                                determineServerTypeFromEndpoints()
-                            }
-                        }
-                        
-                        // Set the server type
-                        serverType = detectedServerType
-                        
-                        // Save it to SharedPreferences
-                        SharedPreferencesUtil.setServerType(context, serverType.name)
-                        
-                        Log.d("SeerrApiService", "Server type detected and saved: $serverType")
-
-                        // Return success if we have a valid server type
-                        if (serverType != ServerType.UNKNOWN) {
-                            return@withContext ApiValidationResult.Success(serverType)
-                        } else {
-                            Log.e("SeerrApiService", "Unknown server type detected")
-                            return@withContext ApiValidationResult.Error("Unknown server type detected")
-                        }
-                    } catch (e: Exception) {
-                        Log.e("SeerrApiService", "Failed to parse API response", e)
-                        return@withContext ApiValidationResult.Error("Failed to parse API response: ${e.message}")
-                    }
-                }
-                is ApiResult.Error -> {
-                    if (baseApiResponse.statusCode == 404) {
-                        Log.e("SeerrApiService", "API endpoint not found. Please check the hostname and ensure Overseerr/Jellyseerr/Seerr is running.")
-                        return@withContext ApiValidationResult.Error("API endpoint not found. Please check the hostname and ensure Overseerr/Jellyseerr/Seerr is running.", 404)
-                    }
-                    Log.e("SeerrApiService", "Failed to connect to API: ${baseApiResponse.exception.message}")
-                    // Java prints an address as "host/ip"; with only an IP that is "/10.0.0.5", so drop the bare slash.
-                    val reason = baseApiResponse.exception.message?.replace(Regex("""(^|\s)/(?=[\d\[])"""), "$1")
-                    return@withContext ApiValidationResult.Error(
-                        "Failed to connect to API: $reason",
-                        baseApiResponse.statusCode,
-                        ServerCertificateTrust.untrustedCertificateFor(baseApiResponse.exception, apiUrl.toHttpUrlOrNull()?.host)
-                    )
-                }
-                is ApiResult.Loading -> {
-                    Log.e("SeerrApiService", "Unexpected loading state during base API check")
-                    return@withContext ApiValidationResult.Error("Unexpected loading state")
-                }
-            }
-        } catch (e: Exception) {
-            Log.e("SeerrApiService", "Connection test failed with exception", e)
-            return@withContext ApiValidationResult.Error(
-                "Connection test failed: ${e.message}",
-                untrustedCertificate = ServerCertificateTrust.untrustedCertificateFor(e, apiUrl.toHttpUrlOrNull()?.host)
-            )
-        }
-    }
-
-    /**
-     * Helper method to determine the server type based on API endpoint availability
-     * This is a more reliable method than just checking the API response
-     */
-    private suspend fun determineServerTypeFromEndpoints(): ServerType = withContext(Dispatchers.IO) {
-        Log.d("SeerrApiService", "Determining server type from endpoints...")
-        try {
-            // Try to call the Jellyfin auth endpoint which only exists in Jellyseerr
-            val testRequest = JellyfinTestRequest()
-            val response = client.request {
-                url {
-                    takeFrom("$apiUrl/auth/jellyfin")
-                }
-                method = HttpMethod.Post
-                headers.append("Content-Type", "application/json")
-                setBody(json.encodeToString(testRequest))
-            }
-            
-            // If we get here and the response is not 404, it's Jellyseerr
-            Log.d("SeerrApiService", "Jellyfin endpoint response: ${response.status.value}")
-            
-            // We hit a redirection - this is an error
-            if (response.status.value == 301) {
-                Log.d("SeerrApiService", "Error: Redirection detected when checking server type")
-                return@withContext ServerType.UNKNOWN
-            }
-
-            if (response.status.value != 404) {
-                Log.d("SeerrApiService", "Detected Jellyseerr server (non-404 response from Jellyfin endpoint)")
-                return@withContext ServerType.JELLYSEERR
-            }
-            
-            Log.d("SeerrApiService", "Detected Overseerr server (404 response from Jellyfin endpoint)")
-            return@withContext ServerType.OVERSEERR
-        } catch (e: Exception) {
-            Log.e("SeerrApiService", "Error determining server type from endpoints", e)
-            return@withContext ServerType.UNKNOWN
-        }
-    }
-
-    suspend fun testAuthentication(): ApiValidationResult = withContext(Dispatchers.IO) {
-        Log.d("SeerrApiService", "Testing authentication with type: ${config.authType}")
-        try {
-            // Retry logic for transient 500 errors (server might need a moment after client refresh)
-            var lastError: ApiResult.Error? = null
-            val maxRetries = 2
-            var attempt = 0
-            
-            while (attempt <= maxRetries) {
-                if (attempt > 0) {
-                    Log.d("SeerrApiService", "🔄 Retrying authentication (attempt ${attempt + 1}/${maxRetries + 1})...")
-                    // Small delay before retry to allow server/client to stabilize
-                    kotlinx.coroutines.delay(500.milliseconds)
-                }
-                
-                // Attempt login to get initial token
-                Log.d("SeerrApiService", "🔄 Starting login process...")
-                when (val loginResult = login()) {
-                    is ApiResult.Success -> {
-                        Log.d("SeerrApiService", "✅ Login successful, testing token with /auth/me")
-                        // Test if the token works by making a request to /auth/me
-                        when (val tokenTestResponse = executeApiCall<ca.devmesh.seerrtv.model.User>("auth/me")) {
-                            is ApiResult.Success -> {
-                                Log.d("SeerrApiService", "✅ Authentication successful")
-                                val user = tokenTestResponse.data
-                                persistAuthenticatedUser(user)
-                                Log.d("SeerrApiService", "ID: ${currentUserInfoState?.id}")
-                                Log.d("SeerrApiService", "DisplayName: ${if (currentUserInfoState?.displayName.isNullOrBlank()) "missing" else "present"}")
-                                Log.d("SeerrApiService", "Permissions: ${currentUserInfoState?.permissions}")
-                                Log.d("SeerrApiService", "Avatar: ${currentUserInfoState?.remoteAvatarUrl ?: "none"}")
-                                
-                                // Detect media server type after successful authentication
-                                detectMediaServerType()
-                                // Blocklist / "hide available" visibility is client-side in Seerr.
-                                refreshContentVisibilitySettings()
-                                
-                                return@withContext ApiValidationResult.Success(serverType)
-                            }
-                            is ApiResult.Error -> {
-                                Log.e("SeerrApiService", "❌ Token validation failed: ${tokenTestResponse.exception.message}")
-                                // A deserialization failure means the backend returned a response
-                                // shape we can't parse (e.g. an incompatible Overseerr/Seerr version).
-                                // Surface a friendly message instead of the raw kotlinx error text.
-                                val message = if (tokenTestResponse.exception is kotlinx.serialization.SerializationException) {
-                                    context.getString(R.string.auth_error_unexpected_response)
-                                } else {
-                                    "Token validation failed: ${tokenTestResponse.exception.message}"
-                                }
-                                return@withContext ApiValidationResult.Error(message)
-                            }
-                            is ApiResult.Loading -> {
-                                Log.e("SeerrApiService", "❌ Unexpected loading state during token validation")
-                                return@withContext ApiValidationResult.Error("Unexpected loading state")
-                            }
-                        }
-                    }
-                    is ApiResult.Error -> {
-                        lastError = loginResult
-                        val statusCode = loginResult.statusCode
-                        // Retry on 500 errors (server errors that might be transient)
-                        if (statusCode == 500 && attempt < maxRetries) {
-                            Log.w("SeerrApiService", "⚠️ Login failed with 500 error, will retry: ${loginResult.exception.message}")
-                            attempt++
-                            continue
-                        } else {
-                            Log.e("SeerrApiService", "❌ Login failed: ${loginResult.exception.message}")
-                            return@withContext ApiValidationResult.Error("Authentication failed: ${loginResult.exception.message}", statusCode)
-                        }
-                    }
-                    is ApiResult.Loading -> {
-                        Log.e("SeerrApiService", "❌ Unexpected loading state during auth")
-                        return@withContext ApiValidationResult.Error("Unexpected loading state")
-                    }
-                }
-            }
-            
-            // If we exhausted retries, return the last error
-            Log.e("SeerrApiService", "❌ Login failed after ${maxRetries + 1} attempts: ${lastError?.exception?.message}")
-            return@withContext ApiValidationResult.Error(
-                "Authentication failed after retries: ${lastError?.exception?.message}",
-                lastError?.statusCode
-            )
-        } catch (e: Exception) {
-            Log.e("SeerrApiService", "❌ Authentication test failed with exception", e)
-            return@withContext ApiValidationResult.Error("Authentication test failed: ${e.message}")
-        }
-    }
-
-    suspend fun validateApi(): ApiValidationResult = withContext(Dispatchers.IO) {
-        Log.d("SeerrApiService", "Starting API validation")
-        // Step 1: Test base connection
-        when (val connectionResult = testBaseConnection()) {
-            is ApiValidationResult.Success -> {
-                // Step 2: Test authentication
-                return@withContext testAuthentication()
-            }
-            else -> return@withContext connectionResult
-        }
-    }
-
-    suspend fun testAuth(): ApiValidationResult = withContext(Dispatchers.IO) {
-        Log.d("SeerrApiService", "Starting authentication test")
-        return@withContext testAuthentication()
-    }
-
-    /**
-     * Fetch the currently authenticated user from `/auth/me`.
-     * This returns quota + request usage fields when the backend provides them.
-     */
-    suspend fun getAuthenticatedUser(): ApiResult<ca.devmesh.seerrtv.model.User> {
-        return executeApiCall("auth/me")
     }
 
     /**
@@ -2291,989 +1369,6 @@ class SeerrApiService @Inject constructor(
         return serverType
     }
 
-    suspend fun loadRadarrConfiguration() = withContext(Dispatchers.IO) {
-        try {
-            // Load Radarr data
-            when (val radarrResults = getRadarrs()) {
-                is ApiResult.Success -> {
-                    val allRadarrs = radarrResults.data
-                    Log.d("SeerrApiService", "Found ${allRadarrs.size} Radarr servers")
-                    val defaultRadarr = allRadarrs.find { it.isDefault }
-                    // Each server's details in parallel (they used to load one at a time);
-                    // awaitAll keeps the server order.
-                    val fullRadarrList = allRadarrs.map { radarr ->
-                        async {
-                            when (val radarrDetails = getRadarr(radarr.id)) {
-                                is ApiResult.Success -> {
-                                    radarrDetails.data
-                                }
-                                is ApiResult.Error -> {
-                                    Log.e("SeerrApiService", "Failed to load Radarr details for server ${radarr.id}: ${radarrDetails.exception.message}")
-                                    null
-                                }
-                                is ApiResult.Loading -> null
-                            }
-                        }
-                    }.awaitAll().filterNotNull()
-                    val defaultRadarrDetails = fullRadarrList.find { it.server.id == defaultRadarr?.id }
-                    cachedRadarrData = RadarrServerInfo(
-                        allServers = fullRadarrList,
-                        defaultServer = defaultRadarrDetails ?: fullRadarrList.firstOrNull()
-                    )
-                    persistRadarrCache(fullRadarrList, defaultRadarrDetails ?: fullRadarrList.firstOrNull())
-                }
-                is ApiResult.Error -> {
-                    Log.e("SeerrApiService", "Failed to load Radarr servers", radarrResults.exception)
-                    cachedRadarrData = RadarrServerInfo(
-                        allServers = emptyList(),
-                        defaultServer = null,
-                        error = radarrResults.exception
-                    )
-                }
-                is ApiResult.Loading -> { /* Handle loading state if needed */ }
-            }
-        } catch (e: CancellationException) {
-            // Cancelled, not failed: leave the cache (restored at startup or previously loaded)
-            // as it was instead of replacing it with an empty error entry.
-            throw e
-        } catch (e: Exception) {
-            Log.e("SeerrApiService", "Error loading Radarr configuration", e)
-            cachedRadarrData = RadarrServerInfo(
-                allServers = emptyList(),
-                defaultServer = null,
-                error = e
-            )
-            throw e
-        }
-    }
-
-    suspend fun loadSonarrConfiguration() = withContext(Dispatchers.IO) {
-        try {
-            // Load Sonarr data
-            when (val sonarrResults = getSonarrs()) {
-                is ApiResult.Success -> {
-                    val allSonarrs = sonarrResults.data
-                    Log.d("SeerrApiService", "Found ${allSonarrs.size} Sonarr servers")
-                    val defaultSonarr = allSonarrs.find { it.isDefault }
-                    // Each server's details in parallel (they used to load one at a time);
-                    // awaitAll keeps the server order.
-                    val fullSonarrList = allSonarrs.map { sonarr ->
-                        async {
-                            when (val sonarrDetails = getSonarr(sonarr.id)) {
-                                is ApiResult.Success -> {
-                                    sonarrDetails.data
-                                }
-                                is ApiResult.Error -> {
-                                    Log.e("SeerrApiService", "Failed to load Sonarr details for server ${sonarr.id}: ${sonarrDetails.exception.message}")
-                                    null
-                                }
-                                is ApiResult.Loading -> null
-                            }
-                        }
-                    }.awaitAll().filterNotNull()
-                    val defaultSonarrDetails = fullSonarrList.find { it.server.id == defaultSonarr?.id }
-                    cachedSonarrData = SonarrServerInfo(
-                        allServers = fullSonarrList,
-                        defaultServer = defaultSonarrDetails ?: fullSonarrList.firstOrNull()
-                    )
-                    persistSonarrCache(fullSonarrList, defaultSonarrDetails ?: fullSonarrList.firstOrNull())
-                }
-                is ApiResult.Error -> {
-                    Log.e("SeerrApiService", "Failed to load Sonarr servers", sonarrResults.exception)
-                    cachedSonarrData = SonarrServerInfo(
-                        allServers = emptyList(),
-                        defaultServer = null,
-                        error = sonarrResults.exception
-                    )
-                }
-                is ApiResult.Loading -> { /* Handle loading state if needed */ }
-            }
-        } catch (e: CancellationException) {
-            // Cancelled, not failed: leave the cache (restored at startup or previously loaded)
-            // as it was instead of replacing it with an empty error entry.
-            throw e
-        } catch (e: Exception) {
-            Log.e("SeerrApiService", "Error loading Sonarr configuration", e)
-            cachedSonarrData = SonarrServerInfo(
-                allServers = emptyList(),
-                defaultServer = null,
-                error = e
-            )
-            throw e
-        }
-    }
-
-    fun getCachedRadarrData(): RadarrServerInfo? {
-        return cachedRadarrData
-    }
-    
-    fun getCachedSonarrData(): SonarrServerInfo? {
-        return cachedSonarrData
-    }
-
-    suspend fun getRequests(
-        reset: Boolean = false,
-        sort: String = "modified"
-    ): ApiResult<RequestResponse> {
-        val endpoint = "request"
-        if (reset) resetPaginationState(endpoint)
-        
-        val state = getOrCreatePaginationState(endpoint)
-        val skip = (state.currentPage - 1) * DEFAULT_PAGE_SIZE
-        
-        return when (val result = executeApiCall<RequestResponse>("$endpoint?filter=all&take=$DEFAULT_PAGE_SIZE&sort=$sort&skip=$skip")) {
-            is ApiResult.Success -> {
-                state.totalResults = result.data.pageInfo.results
-                state.totalPages = result.data.pageInfo.pages
-                
-                // Calculate total items retrieved so far
-                val itemsRetrievedSoFar = (state.currentPage - 1) * DEFAULT_PAGE_SIZE + result.data.results.size
-                
-                // More accurate check for hasMorePages: compare items retrieved so far with total results
-                state.hasMorePages = itemsRetrievedSoFar < state.totalResults
-                
-                if (BuildConfig.DEBUG) {
-                    Log.d("SeerrApiService", "Request pagination: page ${state.currentPage}/${state.totalPages}, " +
-                        "items so far: $itemsRetrievedSoFar/${state.totalResults}, " +
-                        "hasMorePages: ${state.hasMorePages}")
-                }
-                
-                // Only increment the page counter after a successful API call with results
-                if (state.hasMorePages && result.data.results.isNotEmpty()) {
-                    state.currentPage++
-                }
-
-                ApiResult.Success(result.data, state.toImmutable())
-            }
-            is ApiResult.Error -> result
-            is ApiResult.Loading -> result
-        }
-    }
-
-    /**
-     * One page of approved requests whose media isn't fully available yet — everything that can
-     * be downloading. Separate from [getRequests] so polling never moves the Requests row's
-     * pagination. Seerr fills each media's downloadStatus from its once-a-minute download sync.
-     */
-    suspend fun getProcessingRequests(take: Int = 100): ApiResult<RequestResponse> =
-        executeApiCall("request?filter=processing&take=$take&skip=0&sort=modified")
-
-    /**
-     * The newest request and the total count, for spotting requests made or deleted elsewhere
-     * (the web app, another device) without reloading the Requests row on every check.
-     */
-    suspend fun getNewestRequest(): ApiResult<RequestResponse> =
-        executeApiCall("request?filter=all&take=1&skip=0&sort=added")
-
-    suspend fun addToWatchlist(
-        tmdbId: Int,
-        mediaType: String,
-        title: String? = null
-    ): ApiResult<Boolean> {
-        val body = json.encodeToString(
-            WatchlistRequestBody(
-                tmdbId = tmdbId,
-                mediaType = mediaType.lowercase(),
-                title = title
-            )
-        )
-        return executeApiCall("watchlist", HttpMethod.Post, body)
-    }
-
-    suspend fun removeFromWatchlist(tmdbId: Int, mediaType: String): ApiResult<Unit> {
-        val withQuery = "watchlist/$tmdbId?mediaType=${mediaType.lowercase()}"
-        return when (val result = executeApiCall<Unit>(withQuery, HttpMethod.Delete)) {
-            is ApiResult.Error -> {
-                val msg = result.exception.message.orEmpty()
-                val openApiRejectedQuery =
-                    result.statusCode == 400 &&
-                        msg.contains("Unknown query parameter", ignoreCase = true)
-                if (openApiRejectedQuery) {
-                    executeApiCall("watchlist/$tmdbId", HttpMethod.Delete)
-                } else {
-                    result
-                }
-            }
-            else -> result
-        }
-    }
-
-    suspend fun getWatchlistMembershipItems(): ApiResult<List<Media>> {
-        val membershipItems = mutableListOf<Media>()
-        var page = 1
-        var totalPages = 1
-
-        while (page <= totalPages) {
-            when (val result = executeApiCall<Discover>("discover/watchlist?page=$page")) {
-                is ApiResult.Success -> {
-                    membershipItems.addAll(result.data.results)
-                    totalPages = result.data.totalPages.coerceAtLeast(1)
-                    page++
-                }
-                is ApiResult.Error -> return result
-                is ApiResult.Loading -> return result
-            }
-        }
-
-        return ApiResult.Success(membershipItems)
-    }
-
-    suspend fun deleteRequest(requestId: Int): ApiResult<Unit> {
-        return executeApiCall("request/$requestId", HttpMethod.Delete)
-    }
-
-    /**
-     * Update the status of a request.
-     * Permission Requirements:
-     * - MANAGE_REQUESTS (16) permission required
-     * - ADMIN (2) permission also grants this ability
-     *
-     * @param requestId The ID of the request to update
-     * @param status The new status: 2 (APPROVED) or 3 (DECLINED)
-     */
-    suspend fun updateRequestStatus(requestId: Int, status: Int): ApiResult<Request> {
-        require(status in listOf(2, 3)) {
-            "Status must be either 2 (APPROVED) or 3 (DECLINED)"
-        }
-        // Convert the integer status to the appropriate string value for the API
-        val statusString = when (status) {
-            2 -> "approve"
-            3 -> "decline"
-            else -> throw IllegalArgumentException("Invalid status value")
-        }
-        return executeApiCall("request/$requestId/$statusString", HttpMethod.Post)
-    }
-
-    suspend fun deleteMediaFile(mediaId: String): ApiResult<Unit> {
-        return executeApiCall("media/$mediaId/file", HttpMethod.Delete)
-    }
-
-    suspend fun deleteMedia(mediaId: String): ApiResult<Unit> {
-        return executeApiCall("media/$mediaId", HttpMethod.Delete)
-    }
-
-    suspend fun requestPlexPin(clientId: String): ApiResult<PlexPinResponse> {
-        val headers = mapOf(
-            "X-Plex-Client-Identifier" to clientId,
-            "X-Plex-Product" to "SeerrTV",
-            "X-Plex-Version" to BuildConfig.VERSION_NAME,
-            "X-Plex-Device" to "Android TV",
-            "X-Plex-Platform" to "Android",
-            "X-Plex-Platform-Version" to "15"
-        )
-
-        val requestBody = null
-
-        Log.d("SeerrApiService", "Requesting Plex PIN with:")
-        Log.d("SeerrApiService", "Headers: $headers")
-        Log.d("SeerrApiService", "Body: $requestBody")
-        
-        return when (val response = executeApiCall<HttpResponse>(
-            endpoint = "https://plex.tv/api/v2/pins",
-            method = HttpMethod.Post,
-            raw = true,
-            body = requestBody,
-            headers = headers
-        )) {
-            is ApiResult.Success -> {
-                try {
-                    val contentType = response.data.headers["Content-Type"] ?: response.data.headers["content-type"]
-                    val responseText = response.data.bodyAsText()
-                    Log.d("SeerrApiService", "Received Plex PIN response: $responseText")
-                    Log.d("SeerrApiService", "Content-Type: $contentType")
-
-                    // Parse JSON response
-                    val jsonResponse = json.decodeFromString<Map<String, JsonElement>>(responseText)
-                    
-                    val pinResponse = PlexPinResponse(
-                        id = jsonResponse["id"]?.jsonPrimitive?.content ?: "",
-                        code = jsonResponse["code"]?.jsonPrimitive?.content ?: "",
-                        expiresAt = jsonResponse["expiresAt"]?.jsonPrimitive?.content ?: "",
-                        clientIdentifier = jsonResponse["clientIdentifier"]?.jsonPrimitive?.content ?: ""
-                    )
-
-                    if (pinResponse.id.isNotBlank() && 
-                        pinResponse.code.isNotBlank() && 
-                        pinResponse.expiresAt.isNotBlank() && 
-                        pinResponse.clientIdentifier.isNotBlank()) {
-                        Log.d("SeerrApiService", "Successfully parsed Plex PIN response: $pinResponse")
-                        ApiResult.Success(pinResponse)
-                    } else {
-                        val error = "Failed to parse Plex PIN response. Missing required fields." +
-                                "\nID: ${pinResponse.id}" +
-                                "\nCode: ${pinResponse.code}" +
-                                "\nExpires At: ${pinResponse.expiresAt}" +
-                                "\nClient Identifier: ${pinResponse.clientIdentifier}"
-                        Log.e("SeerrApiService", error)
-                        ApiResult.Error(Exception(error))
-                    }
-                } catch (e: Exception) {
-                    Log.e("SeerrApiService", "Error parsing Plex PIN response", e)
-                    Log.e("SeerrApiService", "Raw response: ${response.data.bodyAsText()}")
-                    ApiResult.Error(e)
-                }
-            }
-            is ApiResult.Error -> {
-                Log.e("SeerrApiService", "Error getting Plex PIN", response.exception)
-                response
-            }
-            is ApiResult.Loading -> response
-        }
-    }
-
-    suspend fun checkPlexPinAuth(pinId: String, clientId: String): ApiResult<PlexAuthResponse> {
-        val headers = mapOf(
-            "X-Plex-Client-Identifier" to clientId,
-            "X-Plex-Product" to "SeerrTV",
-            "X-Plex-Version" to BuildConfig.VERSION_NAME,
-            "X-Plex-Device" to "Android TV",
-            "X-Plex-Platform" to "Android",
-            "X-Plex-Platform-Version" to "15"
-        )
-        
-        Log.d("SeerrApiService", "Checking Plex PIN auth status for PIN $pinId with:")
-        Log.d("SeerrApiService", "Headers: $headers")
-        
-        return when (val response = executeApiCall<HttpResponse>(
-            endpoint = "https://plex.tv/api/v2/pins/$pinId",
-            method = HttpMethod.Get,
-            raw = true,
-            headers = headers
-        )) {
-            is ApiResult.Success -> {
-                try {
-                    val responseText = response.data.bodyAsText()
-                    Log.d("SeerrApiService", "Received Plex auth check response: $responseText")
-
-                    // Parse JSON response
-                    val jsonResponse = json.decodeFromString<Map<String, JsonElement>>(responseText)
-                    
-                    // Get required fields
-                    val id = jsonResponse["id"]?.jsonPrimitive?.content
-                    val code = jsonResponse["code"]?.jsonPrimitive?.content
-                    val clientId = jsonResponse["clientIdentifier"]?.jsonPrimitive?.content
-                    val authToken = jsonResponse["authToken"]?.jsonPrimitive?.content
-
-                    // Check if we have a valid auth token
-                    if (authToken.isNullOrBlank() || authToken == "null" || authToken.length < 2) {
-                        return ApiResult.Error(Exception("Waiting for user authentication"))
-                    }
-
-                    // Validate required fields
-                    if (id.isNullOrBlank() || code.isNullOrBlank() || clientId.isNullOrBlank()) {
-                        val error = "Failed to parse Plex auth response. Missing required fields." +
-                                "\nID: $id" +
-                                "\nCode: $code" +
-                                "\nClient Identifier: $clientId"
-                        Log.e("SeerrApiService", error)
-                        return ApiResult.Error(Exception(error))
-                    }
-
-                    // Create response with validated fields
-                    return ApiResult.Success(PlexAuthResponse(
-                        id = id,
-                        code = code,
-                        authToken = authToken,
-                        clientIdentifier = clientId
-                    ))
-                } catch (e: Exception) {
-                    Log.e("SeerrApiService", "Error parsing Plex auth response", e)
-                    Log.e("SeerrApiService", "Raw response: ${response.data.bodyAsText()}")
-                    ApiResult.Error(e)
-                }
-            }
-            is ApiResult.Error -> {
-                Log.e("SeerrApiService", "Error checking Plex PIN auth", response.exception)
-                response
-            }
-            is ApiResult.Loading -> response
-        }
-    }
-
-    /**
-     * Paginated movie genres from `discover/genreslider/movie` (backdrop images for the home-screen carousel).
-     * For the full TMDB genre list used in browse filters, use [getMovieGenresForFilters].
-     *
-     * @param reset Whether to reset pagination state
-     * @param loadMore Whether to load more items (next page)
-     */
-    suspend fun getMovieGenreSlider(context: Context, loadMore: Boolean = false, reset: Boolean = false): ApiResult<List<GenreResponse>> {
-        val endpoint = "discover/genreslider/movie"
-        val locale = SharedPreferencesUtil.getDiscoveryLanguage(context)
-        
-        if (reset) {
-            resetPaginationState(endpoint)
-            // Clear cache if resetting
-            cachedMovieGenreSlider = null
-            cachedMovieGenreSliderLanguage = null
-        }
-        
-        if (!loadMore) {
-            getOrCreatePaginationState(endpoint).currentPage = 1
-        } else {
-            // CRITICAL FIX: Increment the page counter BEFORE fetching more data
-            // This ensures we don't get the same page twice
-            getOrCreatePaginationState(endpoint).currentPage++
-            
-            if (BuildConfig.DEBUG) {
-                Log.d("SeerrApiService", "🔢 Movie genres: Incrementing page to ${getOrCreatePaginationState(endpoint).currentPage} before fetching")
-            }
-        }
-        
-        val pageState = getOrCreatePaginationState(endpoint)
-        val pageSize = 8
-        
-        if (BuildConfig.DEBUG) {
-            Log.d("SeerrApiService", "Fetching movie genres, page ${pageState.currentPage}")
-        }
-        
-        // If cache is empty or language changed, fetch all genres again
-        if (cachedMovieGenreSlider == null || cachedMovieGenreSliderLanguage != locale) {
-            val apiEndpoint = "discover/genreslider/movie"
-            val localizedEndpoint = appendDisplayLocale(apiEndpoint, locale)
-            
-            // Decode straight to the target type — executeApiCall already handles parse failures
-            // and logs the raw body on mismatch.
-            when (val result = executeApiCall<List<GenreResponse>>(localizedEndpoint)) {
-                is ApiResult.Success -> {
-                    cachedMovieGenreSlider = result.data
-                    cachedMovieGenreSliderLanguage = locale
-                    Log.d("SeerrApiService", "Cached ${cachedMovieGenreSlider?.size} movie genre slider items")
-                }
-
-                is ApiResult.Error -> {
-                    Log.e("SeerrApiService", "Error fetching movie genres: ${result.exception.message}")
-                    return ApiResult.Error(result.exception, result.statusCode)
-                }
-
-                is ApiResult.Loading -> {
-                    return ApiResult.Loading
-                }
-            }
-        }
-        
-        // Calculate pagination based on our cached data
-        val allGenres = cachedMovieGenreSlider ?: emptyList()
-        val startIndex = (pageState.currentPage - 1) * pageSize
-        
-        if (startIndex >= allGenres.size) {
-            return ApiResult.Success(emptyList(), PaginationInfo(
-                currentPage = pageState.currentPage,
-                totalPages = (allGenres.size + pageSize - 1) / pageSize, // Ceiling division
-                totalResults = allGenres.size,
-                hasMorePages = false
-            ))
-        }
-        
-        val endIndex = min(startIndex + pageSize, allGenres.size)
-        val pagedGenres = allGenres.subList(startIndex, endIndex)
-        
-        val hasMorePages = endIndex < allGenres.size
-
-        // Log the current page info
-        if (BuildConfig.DEBUG) {
-            Log.d("SeerrApiService", "🔢 Returning movie genres: page=${pageState.currentPage}, " +
-                "showing items ${startIndex+1}-${endIndex} of ${allGenres.size}, " +
-                "hasMore=$hasMorePages")
-        }
-        
-        return ApiResult.Success(pagedGenres, PaginationInfo(
-            currentPage = pageState.currentPage,
-            totalPages = (allGenres.size + pageSize - 1) / pageSize, // Ceiling division
-            totalResults = allGenres.size,
-            hasMorePages = hasMorePages
-        ))
-    }
-
-    /**
-     * Paginated TV genres from `discover/genreslider/tv` (backdrop images for the home-screen carousel).
-     * For the full TMDB genre list used in browse filters, use [getTVGenresForFilters].
-     *
-     * @param reset Whether to reset pagination state
-     * @param loadMore Whether to load more items (next page)
-     */
-    suspend fun getTVGenreSlider(context: Context, loadMore: Boolean = false, reset: Boolean = false): ApiResult<List<GenreResponse>> {
-        val endpoint = "discover/genreslider/tv"
-        val locale = SharedPreferencesUtil.getDiscoveryLanguage(context)
-        
-        if (reset) {
-            resetPaginationState(endpoint)
-            // Clear cache if resetting
-            cachedTVGenreSlider = null
-            cachedTVGenreSliderLanguage = null
-        }
-        
-        if (!loadMore) {
-            getOrCreatePaginationState(endpoint).currentPage = 1
-        } else {
-            // CRITICAL FIX: Increment the page counter BEFORE fetching more data
-            // This ensures we don't get the same page twice
-            getOrCreatePaginationState(endpoint).currentPage++
-            
-            if (BuildConfig.DEBUG) {
-                Log.d("SeerrApiService", "🔢 TV genres: Incrementing page to ${getOrCreatePaginationState(endpoint).currentPage} before fetching")
-            }
-        }
-        
-        val pageState = getOrCreatePaginationState(endpoint)
-        val pageSize = 8
-        
-        if (BuildConfig.DEBUG) {
-            Log.d("SeerrApiService", "Fetching TV genres, page ${pageState.currentPage}")
-        }
-        
-        // If cache is empty or language changed, fetch all genres again
-        if (cachedTVGenreSlider == null || cachedTVGenreSliderLanguage != locale) {
-            val apiEndpoint = "discover/genreslider/tv"
-            val localizedEndpoint = appendDisplayLocale(apiEndpoint, locale)
-            
-            // Decode straight to the target type — executeApiCall already handles parse failures
-            // and logs the raw body on mismatch.
-            when (val result = executeApiCall<List<GenreResponse>>(localizedEndpoint)) {
-                is ApiResult.Success -> {
-                    cachedTVGenreSlider = result.data
-                    cachedTVGenreSliderLanguage = locale
-                    Log.d("SeerrApiService", "Cached ${cachedTVGenreSlider?.size} TV genre slider items")
-                }
-
-                is ApiResult.Error -> {
-                    Log.e("SeerrApiService", "Error fetching TV genres: ${result.exception.message}")
-                    return ApiResult.Error(result.exception, result.statusCode)
-                }
-
-                is ApiResult.Loading -> {
-                    return ApiResult.Loading
-                }
-            }
-        }
-        
-        // Calculate pagination based on our cached data
-        val allGenres = cachedTVGenreSlider ?: emptyList()
-        val startIndex = (pageState.currentPage - 1) * pageSize
-        
-        if (startIndex >= allGenres.size) {
-            return ApiResult.Success(emptyList(), PaginationInfo(
-                currentPage = pageState.currentPage,
-                totalPages = (allGenres.size + pageSize - 1) / pageSize, // Ceiling division
-                totalResults = allGenres.size,
-                hasMorePages = false
-            ))
-        }
-        
-        val endIndex = min(startIndex + pageSize, allGenres.size)
-        val pagedGenres = allGenres.subList(startIndex, endIndex)
-        
-        val hasMorePages = endIndex < allGenres.size
-
-        // Log the current page info
-        if (BuildConfig.DEBUG) {
-            Log.d("SeerrApiService", "🔢 Returning TV genres: page=${pageState.currentPage}, " +
-                "showing items ${startIndex+1}-${endIndex} of ${allGenres.size}, " +
-                "hasMore=$hasMorePages")
-        }
-        
-        return ApiResult.Success(pagedGenres, PaginationInfo(
-            currentPage = pageState.currentPage,
-            totalPages = (allGenres.size + pageSize - 1) / pageSize, // Ceiling division
-            totalResults = allGenres.size,
-            hasMorePages = hasMorePages
-        ))
-    }
-
-    /**
-     * Full movie genre list from `genres/movie` for the browse filters drawer (matches the Seerr web app).
-     * For the home-screen genre carousel with backdrop art, use [getMovieGenreSlider].
-     */
-    suspend fun getMovieGenresForFilters(context: Context): ApiResult<List<GenreResponse>> {
-        val locale = SharedPreferencesUtil.getDiscoveryLanguage(context)
-        val apiEndpoint = "genres/movie"
-        val localizedEndpoint = appendDisplayLocale(apiEndpoint, locale)
-
-        return executeApiCall<List<GenreResponse>>(localizedEndpoint).also { result ->
-            when (result) {
-                is ApiResult.Success ->
-                    if (BuildConfig.DEBUG) {
-                        Log.d("SeerrApiService", "Loaded ${result.data.size} movie genres from genres/movie")
-                    }
-                is ApiResult.Error ->
-                    Log.e("SeerrApiService", "Error fetching movie genres for filters: ${result.exception.message}")
-                is ApiResult.Loading -> Unit
-            }
-        }
-    }
-
-    /**
-     * Full TV genre list from `genres/tv` for the browse filters drawer (matches the Seerr web app).
-     * For the home-screen genre carousel with backdrop art, use [getTVGenreSlider].
-     */
-    suspend fun getTVGenresForFilters(context: Context): ApiResult<List<GenreResponse>> {
-        val locale = SharedPreferencesUtil.getDiscoveryLanguage(context)
-        val apiEndpoint = "genres/tv"
-        val localizedEndpoint = appendDisplayLocale(apiEndpoint, locale)
-
-        return executeApiCall<List<GenreResponse>>(localizedEndpoint).also { result ->
-            when (result) {
-                is ApiResult.Success ->
-                    if (BuildConfig.DEBUG) {
-                        Log.d("SeerrApiService", "Loaded ${result.data.size} TV genres from genres/tv")
-                    }
-                is ApiResult.Error ->
-                    Log.e("SeerrApiService", "Error fetching TV genres for filters: ${result.exception.message}")
-                is ApiResult.Loading -> Unit
-            }
-        }
-    }
-
-    /**
-     * Fetches studios with logo images.
-     * Fetches individual studio details and creates a paginated response.
-     * 
-     * @param reset Whether to reset the pagination state.
-     * @param loadMore Whether to load the next page of studios.
-     * @return A paginated list of studios with logo images.
-     */
-    suspend fun getStudios(reset: Boolean = false, loadMore: Boolean = false): ApiResult<List<StudioResponse>> {
-        val endpoint = "studios"
-        
-        if (reset) {
-            resetPaginationState(endpoint)
-        }
-        
-        if (!loadMore) {
-            getOrCreatePaginationState(endpoint).currentPage = 1
-        }
-        
-        val pageState = getOrCreatePaginationState(endpoint)
-        val pageSize = 6 // Display 6 items per page as per requirements
-        
-        // Calculate which IDs to fetch for this page
-        val startIndex = (pageState.currentPage - 1) * pageSize
-        if (startIndex >= studioIds.size) {
-            return ApiResult.Success(emptyList(), PaginationInfo(
-                currentPage = pageState.currentPage,
-                totalPages = (studioIds.size + pageSize - 1) / pageSize, // Ceiling division
-                totalResults = studioIds.size,
-                hasMorePages = false
-            ))
-        }
-        
-        val endIndex = min(startIndex + pageSize, studioIds.size)
-        val pageIds = studioIds.subList(startIndex, endIndex)
-        
-        // Fetch the page's studio details (using cache when available), in parallel; they used
-        // to load one after another. awaitAll keeps the page order; failures are skipped.
-        val pageStudios = coroutineScope {
-            pageIds.map { id ->
-                async {
-                    cachedStudios[id] ?: when (val result = getStudioDetails(id)) {
-                        is ApiResult.Success -> result.data.also { cachedStudios[id] = it }
-                        is ApiResult.Error -> {
-                            Log.e("SeerrApiService", "Failed to fetch studio with ID $id: ${result.exception.message}")
-                            null
-                        }
-                        is ApiResult.Loading -> null
-                    }
-                }
-            }.awaitAll().filterNotNull()
-        }
-        
-        // Update pagination state
-        val totalPages = (studioIds.size + pageSize - 1) / pageSize // Ceiling division
-        pageState.totalPages = totalPages
-        pageState.totalResults = studioIds.size
-        pageState.hasMorePages = pageState.currentPage < totalPages
-        
-        if (pageState.hasMorePages) {
-            pageState.currentPage++
-        }
-        
-        return ApiResult.Success(
-            data = pageStudios,
-            paginationInfo = pageState.toImmutable()
-        )
-    }
-
-    /**
-     * Fetches details for a specific studio.
-     * @param studioId The ID of the studio to fetch.
-     * @return Details for the requested studio.
-     */
-    suspend fun getStudioDetails(studioId: Int): ApiResult<StudioResponse> {
-        val endpoint = "studio/$studioId"
-        return executeApiCall(endpoint)
-    }
-
-    /**
-     * Fetches networks with logo images.
-     * Fetches individual network details and creates a paginated response.
-     * 
-     * @param reset Whether to reset the pagination state.
-     * @param loadMore Whether to load the next page of networks.
-     * @return A paginated list of networks with logo images.
-     */
-    suspend fun getNetworks(reset: Boolean = false, loadMore: Boolean = false): ApiResult<List<NetworkResponse>> {
-        val endpoint = "networks"
-        
-        if (reset) {
-            resetPaginationState(endpoint)
-        }
-        
-        if (!loadMore) {
-            getOrCreatePaginationState(endpoint).currentPage = 1
-        }
-        
-        val pageState = getOrCreatePaginationState(endpoint)
-        val pageSize = 6 // Display 6 items per page as per requirements
-        
-        if (BuildConfig.DEBUG) {
-            Log.d("SeerrApiService", "Fetching networks, page ${pageState.currentPage}")
-        }
-        
-        // Calculate which IDs to fetch for this page
-        val startIndex = (pageState.currentPage - 1) * pageSize
-        if (startIndex >= networkIds.size) {
-            return ApiResult.Success(emptyList(), PaginationInfo(
-                currentPage = pageState.currentPage,
-                totalPages = (networkIds.size + pageSize - 1) / pageSize, // Ceiling division
-                totalResults = networkIds.size,
-                hasMorePages = false
-            ))
-        }
-        
-        val endIndex = min(startIndex + pageSize, networkIds.size)
-        val pageIds = networkIds.subList(startIndex, endIndex)
-        
-        // Fetch the page's network details (using cache when available), in parallel; they used
-        // to load one after another. awaitAll keeps the page order; failures are skipped.
-        val pageNetworks = coroutineScope {
-            pageIds.map { id ->
-                async {
-                    cachedNetworks[id] ?: when (val result = getNetworkDetails(id)) {
-                        is ApiResult.Success -> result.data.also { cachedNetworks[id] = it }
-                        is ApiResult.Error -> {
-                            Log.e("SeerrApiService", "Failed to fetch network with ID $id: ${result.exception.message}")
-                            null
-                        }
-                        is ApiResult.Loading -> null
-                    }
-                }
-            }.awaitAll().filterNotNull()
-        }
-        
-        // Update pagination state
-        val totalPages = (networkIds.size + pageSize - 1) / pageSize // Ceiling division
-        pageState.totalPages = totalPages
-        pageState.totalResults = networkIds.size
-        pageState.hasMorePages = pageState.currentPage < totalPages
-        
-        // Only increment the page counter after a successful API call with results
-        if (pageState.hasMorePages && pageNetworks.isNotEmpty()) {
-            if (BuildConfig.DEBUG) {
-                Log.d("SeerrApiService", "Successfully loaded network page ${pageState.currentPage}, incrementing to next page")
-            }
-            pageState.currentPage++
-        } else {
-            if (BuildConfig.DEBUG) {
-                Log.d("SeerrApiService", "Not incrementing network page: hasMore=${pageState.hasMorePages}, results=${pageNetworks.size}")
-            }
-        }
-        
-        return ApiResult.Success(
-            data = pageNetworks,
-            paginationInfo = pageState.toImmutable()
-        )
-    }
-
-    /**
-     * Fetches details for a specific network.
-     * @param networkId The ID of the network to fetch.
-     * @return Details for the requested network.
-     */
-    suspend fun getNetworkDetails(networkId: Int): ApiResult<NetworkResponse> {
-        val endpoint = "network/$networkId"
-        return executeApiCall(endpoint)
-    }
-
-    /**
-     * Discovers movies by genre.
-     * @param genreId The ID of the genre to search for.
-     * @param loadMore Whether to load the next page of results.
-     * @return A list of movies matching the specified genre.
-     */
-    suspend fun discoverMoviesByGenre(genreId: String, loadMore: Boolean = false): ApiResult<Discover> {
-        if (!loadMore) {
-            resetPaginationState("movie_genre")
-        }
-        val state = getOrCreatePaginationState("movie_genre")
-        val locale = SharedPreferencesUtil.getDiscoveryLanguage(context)
-        // Build the endpoint string with parameters
-        val endpoint = "discover/movies"
-        val pageEndpoint = "$endpoint?genre=$genreId&page=${state.currentPage}"
-        val localizedEndpoint = appendDisplayLocale(pageEndpoint, locale)
-        if (BuildConfig.DEBUG) {
-            Log.d("SeerrApiService", "🔄 Fetching movies for genre $genreId, page ${state.currentPage}")
-        }
-        return when (val result = executeApiCall<Discover>(localizedEndpoint)) {
-            is ApiResult.Success -> {
-                // Update pagination info
-                state.totalPages = result.data.totalPages
-                state.totalResults = result.data.totalResults
-                state.hasMorePages = state.currentPage < state.totalPages
-                
-                // Only increment the page counter after a successful API call with results
-                if (state.hasMorePages && result.data.results.isNotEmpty()) {
-                    if (BuildConfig.DEBUG) {
-                        Log.d("SeerrApiService", "✅ Successfully loaded page ${state.currentPage}, incrementing to next page")
-                    }
-                    state.currentPage++  // Increment by 1
-                } else {
-                    if (BuildConfig.DEBUG) {
-                        Log.d("SeerrApiService", "⚠️ Not incrementing page: hasMore=${state.hasMorePages}, results=${result.data.results.size}")
-                    }
-                }
-                
-                ApiResult.Success(result.data.withVisibleResults(), state.toImmutable())
-            }
-            is ApiResult.Error -> result
-            is ApiResult.Loading -> result
-        }
-    }
-
-    /**
-     * Discovers TV series by genre.
-     * @param genreId The ID of the genre to search for.
-     * @param loadMore Whether to load the next page of results.
-     * @return A list of TV series matching the specified genre.
-     */
-    suspend fun discoverTVByGenre(genreId: String, loadMore: Boolean = false): ApiResult<Discover> {
-        if (!loadMore) {
-            resetPaginationState("tv_genre")
-        }
-        val state = getOrCreatePaginationState("tv_genre")
-        val locale = SharedPreferencesUtil.getDiscoveryLanguage(context)
-        // Build the endpoint string with parameters
-        val endpoint = "discover/tv"
-        val pageEndpoint = "$endpoint?genre=$genreId&page=${state.currentPage}"
-        val localizedEndpoint = appendDisplayLocale(pageEndpoint, locale)
-        if (BuildConfig.DEBUG) {
-            Log.d("SeerrApiService", "Fetching TV shows for genre $genreId, page ${state.currentPage}")
-        }
-        return when (val result = executeApiCall<Discover>(localizedEndpoint)) {
-            is ApiResult.Success -> {
-                // Update pagination info
-                state.totalPages = result.data.totalPages
-                state.totalResults = result.data.totalResults
-                state.hasMorePages = state.currentPage < state.totalPages
-                
-                // Only increment the page counter after a successful API call with results
-                if (state.hasMorePages && result.data.results.isNotEmpty()) {
-                    if (BuildConfig.DEBUG) {
-                        Log.d("SeerrApiService", "Successfully loaded TV genre page ${state.currentPage}, incrementing to next page")
-                    }
-                    state.currentPage++
-                } else {
-                    if (BuildConfig.DEBUG) {
-                        Log.d("SeerrApiService", "Not incrementing TV genre page: hasMore=${state.hasMorePages}, results=${result.data.results.size}")
-                    }
-                }
-                
-                ApiResult.Success(result.data.withVisibleResults(), state.toImmutable())
-            }
-            is ApiResult.Error -> result
-            is ApiResult.Loading -> result
-        }
-    }
-
-    /**
-     * Discovers movies by studio.
-     * @param studioId The ID of the studio to search for.
-     * @param loadMore Whether to load the next page of results.
-     * @return A list of movies from the specified studio.
-     */
-    suspend fun discoverMoviesByStudio(studioId: String, loadMore: Boolean = false): ApiResult<Discover> {
-        if (!loadMore) {
-            resetPaginationState("studio")
-        }
-        val state = getOrCreatePaginationState("studio")
-        val locale = SharedPreferencesUtil.getDiscoveryLanguage(context)
-        // Build the endpoint string with parameters
-        val endpoint = "discover/movies/studio/$studioId"
-        val pageEndpoint = "$endpoint?page=${state.currentPage}"
-        val localizedEndpoint = appendDisplayLocale(pageEndpoint, locale)
-        if (BuildConfig.DEBUG) {
-            Log.d("SeerrApiService", "Fetching movies for studio $studioId, page ${state.currentPage}")
-        }
-        return when (val result = executeApiCall<Discover>(localizedEndpoint)) {
-            is ApiResult.Success -> {
-                // Update pagination info
-                state.totalPages = result.data.totalPages
-                state.totalResults = result.data.totalResults
-                state.hasMorePages = state.currentPage < state.totalPages
-                
-                // Only increment the page counter after a successful API call with results
-                if (state.hasMorePages && result.data.results.isNotEmpty()) {
-                    if (BuildConfig.DEBUG) {
-                        Log.d("SeerrApiService", "Successfully loaded studio page ${state.currentPage}, incrementing to next page")
-                    }
-                    state.currentPage++
-                } else {
-                    if (BuildConfig.DEBUG) {
-                        Log.d("SeerrApiService", "Not incrementing studio page: hasMore=${state.hasMorePages}, results=${result.data.results.size}")
-                    }
-                }
-                
-                ApiResult.Success(result.data.withVisibleResults(), state.toImmutable())
-            }
-            is ApiResult.Error -> result
-            is ApiResult.Loading -> result
-        }
-    }
-
-    /**
-     * Discovers TV series by network.
-     * @param networkId The ID of the network to search for.
-     * @param loadMore Whether to load the next page of results.
-     * @return A list of TV series from the specified network.
-     */
-    suspend fun discoverTVByNetwork(networkId: String, loadMore: Boolean = false): ApiResult<Discover> {
-        if (!loadMore) {
-            resetPaginationState("network")
-        }
-        val state = getOrCreatePaginationState("network")
-        val locale = SharedPreferencesUtil.getDiscoveryLanguage(context)
-        // Build the endpoint string with parameters
-        val endpoint = "discover/tv/network/$networkId"
-        val pageEndpoint = "$endpoint?page=${state.currentPage}"
-        val localizedEndpoint = appendDisplayLocale(pageEndpoint, locale)
-        if (BuildConfig.DEBUG) {
-            Log.d("SeerrApiService", "Fetching TV shows for network $networkId, page ${state.currentPage}")
-        }
-        return when (val result = executeApiCall<Discover>(localizedEndpoint)) {
-            is ApiResult.Success -> {
-                // Update pagination info
-                state.totalPages = result.data.totalPages
-                state.totalResults = result.data.totalResults
-                state.hasMorePages = state.currentPage < state.totalPages
-                
-                // Only increment the page counter after a successful API call with results
-                if (state.hasMorePages && result.data.results.isNotEmpty()) {
-                    if (BuildConfig.DEBUG) {
-                        Log.d("SeerrApiService", "Successfully loaded network page ${state.currentPage}, incrementing to next page")
-                    }
-                    state.currentPage++
-                } else {
-                    if (BuildConfig.DEBUG) {
-                        Log.d("SeerrApiService", "Not incrementing network page: hasMore=${state.hasMorePages}, results=${result.data.results.size}")
-                    }
-                }
-                
-                ApiResult.Success(result.data.withVisibleResults(), state.toImmutable())
-            }
-            is ApiResult.Error -> result
-            is ApiResult.Loading -> result
-        }
-    }
-
     @Serializable
     // internal, not private: the contract tests decode a captured fixture through this type,
     // because hideAvailable/hideBlocklisted gate what the UI is allowed to show and are applied
@@ -3287,581 +1382,12 @@ class SeerrApiService @Inject constructor(
     )
 
     @Serializable
-    private data class OverseerrPlexSettingsResponse(
-        val name: String? = null,
-        val ip: String? = null,
-        val port: Int? = null,
-        val useSsl: Boolean? = null,
-        val libraries: List<JsonElement>? = null,
-        val machineId: String? = null
-    )
-
-    suspend fun detectMediaServerType(): MediaServerType = withContext(Dispatchers.IO) {
-        Log.d("SeerrApiService", "Detecting media server type for server type: $serverType")
-        
-        when (serverType) {
-            ServerType.JELLYSEERR -> {
-                Log.d("SeerrApiService", "Jellyseerr detected, checking /settings/public...")
-                when (val result = getPublicSettings()) {
-                    is ApiResult.Success -> {
-                        val type = when (result.data.mediaServerType) {
-                            1 -> {
-                                Log.d("SeerrApiService", "Media server type 1 detected → PLEX")
-                                MediaServerType.PLEX
-                            }
-                            2 -> {
-                                Log.d("SeerrApiService", "Media server type 2 detected → JELLYFIN")
-                                MediaServerType.JELLYFIN
-                            }
-                            3 -> {
-                                Log.d("SeerrApiService", "Media server type 3 detected → EMBY")
-                                MediaServerType.EMBY
-                            }
-                            else -> {
-                                Log.d("SeerrApiService", "Unknown media server type: ${result.data.mediaServerType} → NOT_CONFIGURED")
-                                MediaServerType.NOT_CONFIGURED
-                            }
-                        }
-                        mediaServerType = type
-                        SharedPreferencesUtil.saveMediaServerType(context, type)
-                        Log.d("SeerrApiService", "Final detected media server type: $type")
-                        type
-                    }
-                    is ApiResult.Error -> {
-                        Log.e("SeerrApiService", "Failed to get /settings/public: ${result.exception.message}")
-                        mediaServerType = MediaServerType.NOT_CONFIGURED
-                        SharedPreferencesUtil.saveMediaServerType(context, MediaServerType.NOT_CONFIGURED)
-                        MediaServerType.NOT_CONFIGURED
-                    }
-                    is ApiResult.Loading -> {
-                        mediaServerType = MediaServerType.NOT_CONFIGURED
-                        SharedPreferencesUtil.saveMediaServerType(context, MediaServerType.NOT_CONFIGURED)
-                        MediaServerType.NOT_CONFIGURED
-                    }
-                }
-            }
-            ServerType.SEERR -> {
-                Log.d("SeerrApiService", "Seerr detected, checking /settings/public...")
-                when (val result = getPublicSettings()) {
-                    is ApiResult.Success -> {
-                        val type = when (result.data.mediaServerType) {
-                            1 -> {
-                                Log.d("SeerrApiService", "Media server type 1 detected → PLEX")
-                                MediaServerType.PLEX
-                            }
-                            2 -> {
-                                Log.d("SeerrApiService", "Media server type 2 detected → JELLYFIN")
-                                MediaServerType.JELLYFIN
-                            }
-                            3 -> {
-                                Log.d("SeerrApiService", "Media server type 3 detected → EMBY")
-                                MediaServerType.EMBY
-                            }
-                            else -> {
-                                Log.d("SeerrApiService", "Unknown media server type: ${result.data.mediaServerType} → NOT_CONFIGURED")
-                                MediaServerType.NOT_CONFIGURED
-                            }
-                        }
-                        mediaServerType = type
-                        SharedPreferencesUtil.saveMediaServerType(context, type)
-                        Log.d("SeerrApiService", "Final detected media server type: $type")
-                        type
-                    }
-                    is ApiResult.Error -> {
-                        Log.e("SeerrApiService", "Failed to get /settings/public: ${result.exception.message}")
-                        mediaServerType = MediaServerType.NOT_CONFIGURED
-                        SharedPreferencesUtil.saveMediaServerType(context, MediaServerType.NOT_CONFIGURED)
-                        MediaServerType.NOT_CONFIGURED
-                    }
-                    is ApiResult.Loading -> {
-                        mediaServerType = MediaServerType.NOT_CONFIGURED
-                        SharedPreferencesUtil.saveMediaServerType(context, MediaServerType.NOT_CONFIGURED)
-                        MediaServerType.NOT_CONFIGURED
-                    }
-                }
-            }
-            ServerType.OVERSEERR -> {
-                Log.d("SeerrApiService", "Overseerr detected, checking /settings/plex...")
-                when (val result = executeApiCall<OverseerrPlexSettingsResponse>("settings/plex")) {
-                    is ApiResult.Success -> {
-                        // Check if Plex is configured by looking for required fields
-                        val isPlexConfigured = !result.data.name.isNullOrBlank() && 
-                                             !result.data.ip.isNullOrBlank() && 
-                                             result.data.port != null && 
-                                             !result.data.machineId.isNullOrBlank()
-                        
-                        val type = if (isPlexConfigured) {
-                            MediaServerType.PLEX
-                        } else {
-                            MediaServerType.NOT_CONFIGURED
-                        }
-                        
-                        mediaServerType = type
-                        SharedPreferencesUtil.saveMediaServerType(context, type)
-                        Log.d("SeerrApiService", "Detected media server type: $type (Plex configured: $isPlexConfigured)")
-                        type
-                    }
-                    is ApiResult.Error -> {
-                        Log.d("SeerrApiService", "Non-200 response from /settings/plex (${result.statusCode}): ${result.exception.message} - treating as Plex not configured")
-                        mediaServerType = MediaServerType.NOT_CONFIGURED
-                        SharedPreferencesUtil.saveMediaServerType(context, MediaServerType.NOT_CONFIGURED)
-                        MediaServerType.NOT_CONFIGURED
-                    }
-                    is ApiResult.Loading -> {
-                        mediaServerType = MediaServerType.NOT_CONFIGURED
-                        SharedPreferencesUtil.saveMediaServerType(context, MediaServerType.NOT_CONFIGURED)
-                        MediaServerType.NOT_CONFIGURED
-                    }
-                }
-            }
-            else -> {
-                Log.w("SeerrApiService", "Unknown server type: $serverType, defaulting to NOT_CONFIGURED")
-                mediaServerType = MediaServerType.NOT_CONFIGURED
-                SharedPreferencesUtil.saveMediaServerType(context, MediaServerType.NOT_CONFIGURED)
-                MediaServerType.NOT_CONFIGURED
-            }
-        }
-    }
-
-    /**
-     * Proactively check and refresh the authentication token if needed.
-     * This is useful when the app resumes after being idle for a long time.
-     * @return ApiResult indicating whether the token is valid or was refreshed
-     */
-    suspend fun checkAndRefreshTokenIfNeeded(): ApiResult<Unit> = withContext(Dispatchers.IO) {
-        if (!isSessionBasedAuth(config.getAuthType())) {
-            // API key auth doesn't need token refresh
-            return@withContext ApiResult.Success(Unit)
-        }
-
-        try {
-            // If we don't have a token, try to login
-            if (currentAuthToken == null) {
-                Log.d("SeerrApiService", "No auth token found, attempting login...")
-                return@withContext loginAndRefreshUser()
-            }
-
-            // Check if token is expired or about to expire
-            val now = Instant.now()
-            if (now.isAfter(currentAuthToken!!.expiresAt)) {
-                Log.d("SeerrApiService", "Auth token has expired, refreshing...")
-                currentAuthToken = null
-                return@withContext loginAndRefreshUser()
-            } else if (now.isAfter(currentAuthToken!!.expiresAt.minus(1, ChronoUnit.HOURS))) {
-                Log.d("SeerrApiService", "Auth token is about to expire, refreshing...")
-                currentAuthToken = null
-                return@withContext loginAndRefreshUser()
-            }
-
-            // Test the current token to make sure it's still valid
-            Log.d("SeerrApiService", "Testing current auth token...")
-            when (val testResult = executeApiCall<ca.devmesh.seerrtv.model.User>("auth/me")) {
-                is ApiResult.Success -> {
-                    Log.d("SeerrApiService", "Current auth token is valid")
-                    persistAuthenticatedUser(testResult.data)
-                    ApiResult.Success(Unit)
-                }
-                is ApiResult.Error -> {
-                    Log.d("SeerrApiService", "Current auth token is invalid, refreshing...")
-                    currentAuthToken = null
-                    loginAndRefreshUser()
-                }
-                is ApiResult.Loading -> {
-                    Log.e("SeerrApiService", "Unexpected loading state during token validation")
-                    ApiResult.Error(Exception("Unexpected loading state"))
-                }
-            }
-        } catch (e: Exception) {
-            Log.e("SeerrApiService", "Error checking/refreshing token", e)
-            ApiResult.Error(e)
-        }
-    }
-
-    /**
-     * [login] intentionally stores only the session cookie — user info is normally fetched by the
-     * splash-time [testAuthentication]. When a login happens from the resume-time token check
-     * instead (e.g. after the process was killed while the user watched a trailer in the external
-     * YouTube app, and Android restored the UI straight to the details screen), that splash path
-     * never runs — so fetch auth/me here or the in-memory user would keep the seeded/stale value
-     * until the next full launch.
-     */
-    private suspend fun loginAndRefreshUser(): ApiResult<Unit> {
-        val result = login()
-        if (result is ApiResult.Success) {
-            when (val user = executeApiCall<ca.devmesh.seerrtv.model.User>("auth/me")) {
-                is ApiResult.Success -> {
-                    persistAuthenticatedUser(user.data)
-                    refreshContentVisibilitySettings()
-                }
-                else -> { /* keep the seeded/last-known user info */ }
-            }
-        }
-        return result
-    }
-
-    /**
-     * Lookup TV series in Sonarr by TMDB ID
-     * Used when mediaDetails doesn't have a tvdbId and we need to find the correct match
-     */
-    suspend fun lookupSonarrSeries(tmdbId: Int): ApiResult<List<SonarrLookupResult>> {
-        return executeApiCall("service/sonarr/lookup/$tmdbId")
-    }
-
-    /**
-     * Browse media with filters and sorting
-     * Maps MediaFilters and SortOption to Jellyseerr/TMDB discover endpoint parameters
-     */
-    suspend fun browseMedia(
-        mediaType: MediaType,
-        filters: BrowseModels.MediaFilters,
-        sort: BrowseModels.SortOption,
-        loadMore: Boolean = false
-    ): ApiResult<Discover> {
-        if (!loadMore) {
-            val cacheKey = "browse_${mediaType.name.lowercase()}_${filters.hashCode()}_${sort.hashCode()}"
-            resetPaginationState(cacheKey)
-        }
-
-        val state = getOrCreatePaginationState("browse_${mediaType.name.lowercase()}_${filters.hashCode()}_${sort.hashCode()}")
-
-        // Build the base endpoint
-        val baseEndpoint = when (mediaType) {
-            MediaType.MOVIE -> "discover/movies"
-            MediaType.TV -> "discover/tv"
-        }
-        
-        // Build query parameters
-        val params = mutableListOf<String>()
-        
-        // Add page parameter
-        params.add("page=${state.currentPage}")
-
-        // NOTE: no `language=<discovery locale>` here, deliberately.
-        //
-        // `discover/movies` and `discover/tv` are the two discover routes where the server treats
-        // `language` as the ORIGINAL-LANGUAGE FILTER, not the display locale:
-        //     language: req.locale ?? query.language,   // display — account setting wins
-        //     originalLanguage: query.language,         // -> TMDB with_original_language
-        // Display locale on these two routes comes from the user's Seerr account setting and cannot
-        // be overridden per-request. Sending the discovery locale here silently filtered results to
-        // titles whose ORIGINAL language matched (e.g. a German user saw only German-original
-        // titles) and collided with the filter below.
-        //
-        // Every other discover route uses the opposite precedence
-        // (`req.query.language ?? req.locale`), so `language=<locale>` remains correct there —
-        // do not "fix" those call sites to match this one.
-
-        // NOTE: no `query=` here either. The server's OpenAPI validation rejects `query` as an
-        // unknown parameter on `discover/movies|tv`, failing the whole request — this is what
-        // emptied the Movies/Series browse grids after a main-menu search left a stale query in
-        // the shared view model. Text search is the `search` endpoint's job (the browse screens'
-        // search box already routes typed queries through debouncedSearch -> search).
-
-        // Add date filters
-        filters.releaseFrom?.let { params.add("${if (mediaType == MediaType.MOVIE) "primaryReleaseDateGte" else "firstAirDateGte"}=$it") }
-        filters.releaseTo?.let { params.add("${if (mediaType == MediaType.MOVIE) "primaryReleaseDateLte" else "firstAirDateLte"}=$it") }
-        
-        // Add genre filters (using comma for multiple genres, URL encoded)
-    if (filters.genres.isNotEmpty()) {
-        val genreValue = filters.genres.joinToString(",")
-        params.add("genre=${genreValue.encodeForOverseerr()}")
-    }
-    
-    // Add keyword filters (using comma for multiple keywords, URL encoded)
-    // Note: Jellyseerr uses 'keywords' not 'with_keywords' (TMDB uses with_keywords)
-    if (filters.keywords.isNotEmpty()) {
-        val keywordValue = filters.keywords.joinToString(",")
-        params.add("keywords=${keywordValue.encodeForOverseerr()}")
-    }
-    if (filters.excludeKeywords.isNotEmpty()) {
-        val excludeValue = filters.excludeKeywords.joinToString(",")
-        params.add("excludeKeywords=${excludeValue.encodeForOverseerr()}")
-    }
-    
-    // Add original language filter — bare ISO 639-1 code, e.g. `language=ja`.
-    // The server passes this straight through as TMDB's with_original_language.
-    // (The previous `server|` prefix was not a Seerr convention: `server` is a sentinel in the
-    // Seerr web UI's language dropdown meaning "use account default", which a frontend bug lets
-    // leak into the query string. The API has no such token and forwards it to TMDB verbatim,
-    // which matches nothing.)
-    filters.originalLanguage?.let {
-        params.add("language=${it.encodeForOverseerr()}")
-    }
-    
-    // Add content rating filters (certification)
-    if (filters.contentRatings.isNotEmpty()) {
-        // Always specify certification country, defaulting to US if not set
-        val regionParam = filters.region ?: "US"
-        params.add("certificationCountry=$regionParam")
-        val certificationValue = filters.contentRatings.joinToString("|")
-        params.add("certification=${certificationValue.encodeForOverseerr()}")
-        params.add("certificationMode=exact")
-    }
-    
-    // Add runtime filters
-    filters.runtimeMin?.let { params.add("withRuntimeGte=$it") }
-    filters.runtimeMax?.let { params.add("withRuntimeLte=$it") }
-    
-    // Add user score filters
-    filters.userScoreMin?.let { params.add("voteAverageGte=$it") }
-    filters.userScoreMax?.let { params.add("voteAverageLte=$it") }
-    
-    // Add vote count filters
-    filters.voteCountMin?.let { params.add("voteCountGte=$it") }
-    filters.voteCountMax?.let { params.add("voteCountLte=$it") }
-    
-    // Add studio/network filters
-    if (mediaType == MediaType.MOVIE && filters.studio != null) {
-        // Jellyseerr uses 'studio' parameter (singular) - only one studio allowed
-        params.add("studio=${filters.studio}")
-    } else if (mediaType == MediaType.TV && filters.networks.isNotEmpty()) {
-        params.add("with_networks=${filters.networks.joinToString("|")}")
-    }
-    
-    // Add watch provider filters
-    if (filters.watchProviders.isNotEmpty()) {
-        val providerValue = filters.watchProviders.joinToString("|")
-        params.add("watchProviders=${providerValue.encodeForOverseerr()}")
-        // Use watchRegion if set, otherwise default to US
-        val regionValue = filters.watchRegion ?: "US"
-        params.add("watchRegion=$regionValue")
-    }
-    
-    // Add sort parameter
-    // Note: Jellyseerr uses 'sortBy' (camelCase), TMDB uses 'sort_by' (snake_case)
-    params.add("sortBy=${sort.apiParameter}")
-        
-        // Build final endpoint
-        val endpoint = if (params.isNotEmpty()) {
-            "$baseEndpoint?${params.joinToString("&")}"
-        } else {
-            baseEndpoint
-        }
-        
-        if (BuildConfig.DEBUG) {
-            Log.d("SeerrApiService", "Browse query: $endpoint")
-        }
-        
-        return when (val result = executeApiCall<Discover>(endpoint)) {
-            is ApiResult.Success -> {
-                val data = result.data
-                
-                // Update pagination state
-                state.totalPages = data.totalPages
-                state.totalResults = data.totalResults
-                state.hasMorePages = state.currentPage < state.totalPages
-                
-                // Only increment the page counter after a successful API call with results
-                if (state.hasMorePages && data.results.isNotEmpty()) {
-                    state.currentPage++
-                }
-                
-                if (BuildConfig.DEBUG) {
-                    Log.d("SeerrApiService", "Browse results: page ${state.currentPage}/${state.totalPages}, " +
-                        "results=${data.results.size}, hasMore=${state.hasMorePages}")
-                }
-                
-                ApiResult.Success(data.withVisibleResults(), state.toImmutable())
-            }
-            is ApiResult.Error -> result
-            is ApiResult.Loading -> result
-        }
-    }
-
-    /**
-     * Get available regions for watch providers.
-     */
-    suspend fun getRegions(): ApiResult<List<Region>> {
-        return executeApiCall<List<Region>>("watchproviders/regions").mapData { regions ->
-            regions.sortedBy { it.english_name }
-        }
-    }
-
-    /**
-     * Get available watch providers for a specific media type and region.
-     */
-    suspend fun getWatchProviders(mediaType: MediaType, region: String): ApiResult<List<Provider>> {
-        val endpoint = when (mediaType) {
-            MediaType.MOVIE -> "watchproviders/movies?watchRegion=$region"
-            MediaType.TV -> "watchproviders/tv?watchRegion=$region"
-        }
-        return executeApiCall<List<Provider>>(endpoint)
-    }
-
-    /**
-     * Languages supported by TMDB, fetched from the Seerr API (`GET /api/v1/languages`),
-     * sorted by English name. Mirrors [getRegions]; the caller treats a failure as an empty list.
-     */
-    suspend fun getLanguages(): ApiResult<List<ca.devmesh.seerrtv.model.FilterLanguage>> {
-        return executeApiCall<List<ca.devmesh.seerrtv.model.FilterLanguage>>("languages").mapData { languages ->
-            languages.sortedBy { it.english_name }
-        }
-    }
-
-    /**
-     * Get content ratings.
-     * Returns a static list of standard certifications.
-     */
-    fun getContentRatings(): List<ContentRating> {
-        return listOf(
-            ContentRating("G", "General Audiences", 1),
-            ContentRating("PG", "Parental Guidance Suggested", 2),
-            ContentRating("PG-13", "Parents Strongly Cautioned", 3),
-            ContentRating("R", "Restricted", 4),
-            ContentRating("NC-17", "Adults Only", 5),
-            ContentRating("TV-Y", "All Children", 1),
-            ContentRating("TV-Y7", "Directed to Older Children", 2),
-            ContentRating("TV-G", "General Audience", 3),
-            ContentRating("TV-PG", "Parental Guidance Suggested", 4),
-            ContentRating("TV-14", "Parents Strongly Cautioned", 5),
-            ContentRating("TV-MA", "Mature Audience Only", 6)
-        )
-    }
-
-    /**
-     * Search for keywords.
-     * Uses the specific keyword search endpoint if available, or falls back to general search.
-     * Note: Jellyseerr/Overseerr usually proxies TMDB, so we try to hit a keyword search endpoint.
-     * If that fails, we might need to adjust.
-     */
-    suspend fun searchKeywords(query: String): ApiResult<List<Keyword>> {
-        if (query.isBlank()) return ApiResult.Success(emptyList())
-        
-        // Try the standard TMDB-like endpoint which Overseerr often exposes
-        // If this 404s, we might need to check if there's another way.
-        // Based on research, Overseerr proxies TMDB search.
-        val encodedQuery = query.encodeForOverseerr()
-        return executeApiCall<PaginatedResponse<Keyword>>("search/keyword?query=$encodedQuery").mapData { it.results }
-    }
-
-    /** Single keyword by TMDB id — used to label selected keyword filters that aren't in the current search results. */
-    suspend fun getKeyword(keywordId: Int): ApiResult<Keyword> =
-        executeApiCall<Keyword>("keyword/$keywordId")
-
-    /**
-     * Search for studios/companies.
-     * Uses the company search endpoint to find studios by name.
-     */
-    suspend fun searchStudios(query: String): ApiResult<List<CompanySearchResult>> {
-        if (query.isBlank()) return ApiResult.Success(emptyList())
-        
-        val encodedQuery = query.encodeForOverseerr()
-        return executeApiCall<PaginatedResponse<CompanySearchResult>>("search/company?query=$encodedQuery").mapData { it.results }
-    }
-
-    @Serializable
     data class PaginatedResponse<T>(
         val page: Int,
         val results: List<T>,
         @SerialName("total_pages") val totalPages: Int,
         @SerialName("total_results") val totalResults: Int
     )
-
-    /**
-     * Raw JSON model for a single slider entry from GET /api/v1/settings/discover.
-     * Maps 1:1 to the server's DiscoverSlider entity.
-     */
-    @Serializable
-    data class DiscoverSliderDto(
-        val id: Int,
-        val type: Int,
-        val order: Int,
-        val isBuiltIn: Boolean,
-        val enabled: Boolean,
-        val title: String? = null,
-        val data: String? = null
-    )
-
-    /**
-     * Fetches the full list of discover sliders configured on the server,
-     * including both built-in sliders and any custom sliders the user has added
-     * via the Seerr web UI.
-     *
-     * Endpoint: GET /api/v1/settings/discover
-     */
-    suspend fun getDiscoverSliders(): ApiResult<List<ca.devmesh.seerrtv.viewmodel.DiscoverSlider>> {
-        return when (val result = executeApiCall<List<DiscoverSliderDto>>("settings/discover")) {
-            is ApiResult.Success -> ApiResult.Success(
-                result.data.mapNotNull { dto ->
-                    val type = ca.devmesh.seerrtv.viewmodel.DiscoverSliderType.fromValue(dto.type)
-                        ?: return@mapNotNull null
-                    ca.devmesh.seerrtv.viewmodel.DiscoverSlider(
-                        id = dto.id,
-                        type = type,
-                        order = dto.order,
-                        isBuiltIn = dto.isBuiltIn,
-                        enabled = dto.enabled,
-                        title = dto.title,
-                        data = dto.data
-                    )
-                }
-            )
-            is ApiResult.Error -> result
-            is ApiResult.Loading -> result
-        }
-    }
-
-    /**
-     * Fetches media items for a custom discover slider row on the home screen.
-     * Each slider gets its own pagination state keyed by "custom_slider_{id}" so
-     * multiple custom sliders of the same type don't share page counters.
-     *
-     * @param slider The custom slider to fetch content for
-     * @param reset When true, resets pagination to page 1
-     * @param loadMore When true, fetches the next page
-     */
-    suspend fun getCustomSliderMedia(
-        slider: ca.devmesh.seerrtv.viewmodel.DiscoverSlider,
-        reset: Boolean = false,
-        loadMore: Boolean = false
-    ): ApiResult<Discover> {
-        val paginationKey = "custom_slider_${slider.id}"
-        if (reset || !loadMore) resetPaginationState(paginationKey)
-        val state = getOrCreatePaginationState(paginationKey)
-        val locale = SharedPreferencesUtil.getDiscoveryLanguage(context)
-        val dataId = slider.data ?: return ApiResult.Error(Exception("Custom slider has no data ID"))
-
-        val baseEndpoint = when (slider.type) {
-            ca.devmesh.seerrtv.viewmodel.DiscoverSliderType.TMDB_MOVIE_KEYWORD ->
-                "discover/movies?keywords=$dataId"
-            ca.devmesh.seerrtv.viewmodel.DiscoverSliderType.TMDB_TV_KEYWORD ->
-                "discover/tv?keywords=$dataId"
-            ca.devmesh.seerrtv.viewmodel.DiscoverSliderType.TMDB_MOVIE_GENRE ->
-                "discover/movies?genre=$dataId"
-            ca.devmesh.seerrtv.viewmodel.DiscoverSliderType.TMDB_TV_GENRE ->
-                "discover/tv?genre=$dataId"
-            ca.devmesh.seerrtv.viewmodel.DiscoverSliderType.TMDB_STUDIO ->
-                "discover/movies/studio/$dataId"
-            ca.devmesh.seerrtv.viewmodel.DiscoverSliderType.TMDB_NETWORK ->
-                "discover/tv/network/$dataId"
-            ca.devmesh.seerrtv.viewmodel.DiscoverSliderType.TMDB_MOVIE_STREAMING_SERVICES ->
-                streamingServicesEndpoint("discover/movies", dataId)
-            ca.devmesh.seerrtv.viewmodel.DiscoverSliderType.TMDB_TV_STREAMING_SERVICES ->
-                streamingServicesEndpoint("discover/tv", dataId)
-            else -> return ApiResult.Error(Exception("Unsupported custom slider type: ${slider.type}"))
-        }
-
-        val pageEndpoint = if (baseEndpoint.contains("?")) {
-            "$baseEndpoint&page=${state.currentPage}"
-        } else {
-            "$baseEndpoint?page=${state.currentPage}"
-        }
-        val localizedEndpoint = appendDisplayLocale(pageEndpoint, locale)
-
-        return when (val result = executeApiCall<Discover>(localizedEndpoint)) {
-            is ApiResult.Success -> {
-                state.totalPages = result.data.totalPages
-                state.totalResults = result.data.totalResults
-                state.hasMorePages = state.currentPage < state.totalPages
-                if (state.hasMorePages && result.data.results.isNotEmpty()) {
-                    state.currentPage++
-                }
-                ApiResult.Success(result.data.withVisibleResults(), state.toImmutable())
-            }
-            is ApiResult.Error -> result
-            is ApiResult.Loading -> result
-        }
-    }
 
 }
 

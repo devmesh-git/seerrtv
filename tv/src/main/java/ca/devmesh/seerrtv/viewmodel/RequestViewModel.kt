@@ -17,6 +17,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
+import ca.devmesh.seerrtv.data.lookupSonarrSeries
+import ca.devmesh.seerrtv.data.requestMedia
 
 @HiltViewModel
 class RequestViewModel @Inject constructor(
