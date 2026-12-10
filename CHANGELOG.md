@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.36.2
+
+### Fixed: A title with an open issue showed an error instead of its details
+
+- **Symptom** – Opening a movie or series that had an issue reported on it showed red text ("Fields [problemSeason, problemEpisode] are required…") instead of the details screen.
+
+- **Root cause** – In a title's details, Seerr lists its issues without the season and episode fields. SeerrTV required both, so reading the details failed.
+
+- **Fix** – Both fields are optional now. When they are missing, SeerrTV uses 0, the value Seerr itself uses for a movie.
+
+- **Verified** – On a Google TV emulator against Seerr 3.5.2: a movie with an open issue opens normally and shows **View Issues**, and the issue panel lists the issue.
+
+### Fixed: A comment with a common issue and your own text failed to post
+
+- **Symptom** – In **Add Comment**, picking one of the common issues and also typing a comment failed: the server rejected it and the comment was never added.
+
+- **Root cause** – SeerrTV puts the common issue and your text on two lines and built the request by pasting the text into it by hand. The line break, a quote or a backslash made the request invalid, so the server rejected it.
+
+- **Fix** – The request is now built by the JSON library, which escapes any text correctly. The Plex sign-in request is built the same way.
+
+- **Verified** – On a Google TV emulator against Seerr 3.5.2: a comment with a common issue and typed text is added, and the dialog closes back to the issue panel.
+
+### Fixed: Spacing in the issue panel
+
+- **Symptom** – The issue card read "Opened3 minutes agobymoem888", and the **Cancel** and **New Issue** buttons touched.
+
+- **Fix** – The parts of that line are spaced apart, and the two buttons have the same gap as in the other issue dialogs.
+
+### Changed: Security and sign-in
+
+- **Change** –
+  - Your API key, session cookies and Cloudflare Access keys are only sent to your server. If your server redirects to a different host, for example a sign-in portal, they are removed from that request.
+  - Images get your credentials only when their host is exactly your server. Before, a host that merely started the same way, such as 10.0.0.12 for a server at 10.0.0.1, got them too.
+  - The app's data is no longer included in Android device backups, because it holds your server credentials.
+  - Logs no longer contain your username, display name or cookie values.
+  - When your session expires, only a 401 or 403 answer signs you in again, and requests that fail together share one sign-in. Before, an error message that only mentioned words such as "login" could make SeerrTV send the same request twice.
+  - The issue panels no longer re-check their focus ten times a second while open.
+
 ## 0.36.1
 
 ### Fixed: Streaming-service rows on the home screen failed to load
