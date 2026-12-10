@@ -142,24 +142,6 @@ fun AddCommentModal(
         }
     }
 
-    // Monitor focus state and request focus if modal is open but doesn't have focus
-    // Only request focus when text field is NOT focused (to avoid interfering with keyboard)
-    LaunchedEffect(isVisible) {
-        if (isVisible) {
-            while (true) {
-                // Check if modal is visible but doesn't have focus
-                // This will help regain focus if it's stolen by other components
-                delay(100.milliseconds) // Check every 100ms
-                // Only request focus if we're not in the text field (to avoid interfering with keyboard)
-                val isTextFieldFocused = controller.currentFocus is AddCommentFocusState.CustomComment
-                if (!isTextFieldFocused) {
-                    // Request focus to ensure modal stays focused while open
-                    focusRequester.requestFocus()
-                }
-            }
-        }
-    }
-
     // Close modal on successful submission and notify parent (only once per modal open)
     LaunchedEffect(submitState.success, isVisible, userSubmitted) {
         if (isVisible && userSubmitted && submitState.success && !handledSuccess) {
@@ -199,6 +181,15 @@ fun AddCommentModal(
                     .fillMaxHeight()
                     .width(400.dp) // Same width as IssueDetailsModal
                     .background(Color(0xFF1F2937)) // Same background as IssueDetailsModal
+                    // Take focus back if something else steals it while open. Not while the user
+                    // is in the comment field: its own handlers return focus when they leave it.
+                    .onFocusChanged { state ->
+                        if (isVisible && !state.hasFocus &&
+                            controller.currentFocus !is AddCommentFocusState.CustomComment
+                        ) {
+                            coroutineScope.launch { focusRequester.requestFocus() }
+                        }
+                    }
                     .focusRequester(focusRequester)
                     .focusable()
                     .onKeyEvent { event ->

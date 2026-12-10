@@ -43,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
+import kotlinx.coroutines.launch
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
@@ -131,20 +133,9 @@ fun IssueDetailsModal(
         }
     }
 
-    // Monitor focus state and request focus if modal is open but doesn't have focus
-    // Only do this when AddCommentModal is NOT open
-    LaunchedEffect(isVisible, showAddComment) {
-        if (isVisible && !showAddComment) {
-            while (!showAddComment) {
-                // Check if modal is visible but doesn't have focus
-                // This will help regain focus after data refreshes or other operations
-                kotlinx.coroutines.delay(100.milliseconds) // Check every 100ms
-                if (!showAddComment) {
-                    // Request focus to ensure modal stays focused while open
-                    focusRequester.requestFocus()
-                }
-            }
-        }
+    // Take focus back when the comment dialog closes, however it closed.
+    LaunchedEffect(showAddComment) {
+        if (isVisible && !showAddComment) focusRequester.requestFocus()
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -188,6 +179,13 @@ fun IssueDetailsModal(
                     .fillMaxHeight()
                     .width(400.dp) // Narrower width like RequestModal
                     .background(Color(0xFF1F2937)) // Same background as settings menu
+                    // Take focus back if something else steals it while open, e.g. the issue list
+                    // reloading after a comment. Not while the comment dialog is open.
+                    .onFocusChanged { state ->
+                        if (isVisible && !showAddComment && !state.hasFocus) {
+                            coroutineScope.launch { focusRequester.requestFocus() }
+                        }
+                    }
                     .focusRequester(focusRequester)
                     .focusable()
                     .onKeyEvent { event ->
@@ -324,8 +322,7 @@ fun IssueDetailsModal(
                         // Refresh the issue list after successful comment submission
                         Log.d("IssueDetailsModal", "🎯 Comment added successfully - requesting data refresh")
                         onRefresh?.invoke()
-                        // The focus monitoring LaunchedEffect will handle regaining focus
-                        Log.d("IssueDetailsModal", "🎯 Data refresh triggered - focus monitoring will handle focus")
+                        // The panel's onFocusChanged takes focus back if the reload moves it.
                     }
                 )
             }

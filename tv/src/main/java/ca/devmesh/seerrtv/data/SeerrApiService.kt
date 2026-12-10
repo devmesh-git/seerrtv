@@ -71,6 +71,9 @@ import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
+import kotlin.reflect.KType
+import kotlin.reflect.typeOf
+import kotlinx.serialization.serializer
 import kotlin.math.min
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -80,7 +83,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.json.Json
@@ -227,6 +229,7 @@ class SeerrApiService @Inject constructor(
         const val COOKIE_CONNECT_SID = "connect.sid"
         const val COOKIE_CSRF = "_csrf"
         const val COOKIE_XSRF = "XSRF-TOKEN"
+        val SIGN_IN_ENDPOINTS = listOf("auth/local", "auth/jellyfin", "auth/plex")
     }
 
     private data class ParsedSeerrCookies(
@@ -317,27 +320,10 @@ class SeerrApiService @Inject constructor(
                     header("X-XSRF-TOKEN", apiKeyXsrfToken!!)
                 }
             }
-            AuthType.LocalUser -> {
-                if (!endpoint.startsWith("auth/local") && currentAuthToken != null) {
-                    val t = currentAuthToken!!
-                    header("Cookie", buildSessionCookieHeader(t))
-                    if (method.isUnsafe() && !t.xsrfToken.isNullOrBlank()) {
-                        header("X-XSRF-TOKEN", t.xsrfToken)
-                    }
-                }
-            }
-            AuthType.Jellyfin, AuthType.Emby -> {
-                if (!endpoint.startsWith("auth/jellyfin") && currentAuthToken != null) {
-                    val t = currentAuthToken!!
-                    header("Cookie", buildSessionCookieHeader(t))
-                    if (method.isUnsafe() && !t.xsrfToken.isNullOrBlank()) {
-                        header("X-XSRF-TOKEN", t.xsrfToken)
-                    }
-                }
-            }
-            AuthType.Plex -> {
-                if (!endpoint.startsWith("auth/plex") && currentAuthToken != null) {
-                    val t = currentAuthToken!!
+            // Session auth: the sign-in endpoints go without the old cookie.
+            AuthType.LocalUser, AuthType.Jellyfin, AuthType.Emby, AuthType.Plex -> {
+                val t = currentAuthToken
+                if (SIGN_IN_ENDPOINTS.none { endpoint.startsWith(it) } && t != null) {
                     header("Cookie", buildSessionCookieHeader(t))
                     if (method.isUnsafe() && !t.xsrfToken.isNullOrBlank()) {
                         header("X-XSRF-TOKEN", t.xsrfToken)
@@ -550,11 +536,8 @@ class SeerrApiService @Inject constructor(
 
     /** Returns an authenticated copy of [request] if it targets the Seerr origin, or null otherwise. */
     internal fun authenticateImageRequestIfNeeded(request: okhttp3.Request): okhttp3.Request? {
-        val url = request.url.toString()
-        if (url.isBlank()) return null
         val origin = getSeerrOrigin()
-        if (origin.isBlank() || !origin.contains("://")) return null
-        if (!url.startsWith(origin, ignoreCase = true)) return null
+        if (!isSeerrHost(request.url, origin)) return null
         return buildAuthenticatedImageRequest(request, origin)
     }
 
@@ -927,6 +910,7 @@ class SeerrApiService @Inject constructor(
             // Fix connection pool issues that cause "Max send count exceeded" errors
             .connectionPool(ConnectionPool(maxIdleConnections = 5, keepAliveDuration = 5, java.util.concurrent.TimeUnit.MINUTES))
             .retryOnConnectionFailure(false) // Disable automatic retries to prevent accumulation
+            .addInterceptor { chain -> chain.proceed(stripCredentialsOffSeerrHost(chain.request(), getSeerrOrigin())) }
             // Ktor's OkHttp engine enqueues its calls, so a non-IOException escaping the call
             // (e.g. HttpUrl.Builder.host rejecting a host at connection time) is rethrown by
             // AsyncCall.run onto a dispatcher thread and kills the process. See
@@ -1000,8 +984,7 @@ class SeerrApiService @Inject constructor(
     }
 
     suspend fun addIssueComment(issueId: Int, message: String): ApiResult<ca.devmesh.seerrtv.model.Issue> {
-        val safe = message.replace("\"", "\\\"")
-        val body = """{"message":"$safe"}"""
+        val body = json.encodeToString(mapOf("message" to message))
         return executeApiCall("issue/$issueId/comment", HttpMethod.Post, body)
     }
 
@@ -1010,24 +993,25 @@ class SeerrApiService @Inject constructor(
         method: HttpMethod = HttpMethod.Get,
         body: String? = null,
         raw: Boolean = false,
-        testResponse: String? = null,
-        headers: Map<String, String>? = null,
-        retryCount: Int = 0
-    ): ApiResult<T> = withContext(Dispatchers.IO) {
-        if (testResponse != null) {
-            try {
-                // Parse the test response directly
-                return@withContext when (T::class) {
-                    Boolean::class -> ApiResult.Success(true as T)
-                    Unit::class -> ApiResult.Success(Unit as T)
-                    else -> ApiResult.Success(json.decodeFromString<T>(testResponse))
-                }
-            } catch (e: Exception) {
-                Log.e("SeerrApiService", "Error parsing test response", e)
-                return@withContext ApiResult.Error(e)
-            }
-        }
+        headers: Map<String, String>? = null
+    ): ApiResult<T> {
+        @Suppress("UNCHECKED_CAST")
+        return executeApiCall(endpoint, method, body, raw, headers, typeOf<T>(), retryCount = 0) as ApiResult<T>
+    }
 
+    /**
+     * Sends one request and decodes the response as [type]. Not inline (unlike the reified
+     * wrapper above), so it can call itself to retry once after signing in again.
+     */
+    private suspend fun executeApiCall(
+        endpoint: String,
+        method: HttpMethod,
+        body: String?,
+        raw: Boolean,
+        headers: Map<String, String>?,
+        type: KType,
+        retryCount: Int
+    ): ApiResult<Any?> = withContext(Dispatchers.IO) {
         // No server configured yet (fresh install, or a profile saved with an empty hostname).
         // Fail fast rather than issuing the request: buildApiUrl stays lenient by necessity (see
         // the note there), and its `http:///api/v1` output is silently repaired by OkHttp into a
@@ -1039,71 +1023,55 @@ class SeerrApiService @Inject constructor(
 
         try {
             // Check if we need to refresh the token for all session-based auth types
-            if (isSessionBasedAuth(config.getAuthType()) && currentAuthToken != null) {
-                val now = Instant.now()
-                if (now.isAfter(currentAuthToken!!.expiresAt.minus(1, ChronoUnit.HOURS))) {
-                    Log.d("SeerrApiService", "Auth token is about to expire, refreshing...")
-                    when (val loginResult = refreshSessionOnce(generationSeen = sessionGeneration)) {
-                        is ApiResult.Success -> {
-                            Log.d("SeerrApiService", "Token refreshed successfully")
-                        }
-                        is ApiResult.Error -> {
-                            Log.e("SeerrApiService", "Failed to refresh token: ${loginResult.exception.message}")
-                            DiagnosticsLog.record(
-                                context = context,
-                                category = context.getString(R.string.diagnostics_categorySignIn),
-                                summary = "Session expired and could not sign in again",
-                                detail = "The saved session expired and the app's attempt to sign in " +
-                                    "again was rejected. This is what being signed out unexpectedly " +
-                                    "looks like.\n\nAuth type: ${config.getAuthType()}\n" +
-                                    "Error: ${loginResult.exception.message}"
-                            )
-                            return@withContext loginResult
-                        }
-                        is ApiResult.Loading -> {
-                            Log.e("SeerrApiService", "Unexpected loading state during token refresh")
-                            return@withContext ApiResult.Error(Exception("Unexpected loading state"))
-                        }
+            val token = currentAuthToken
+            if (isSessionBasedAuth(config.getAuthType()) && token != null &&
+                Instant.now().isAfter(token.expiresAt.minus(1, ChronoUnit.HOURS))
+            ) {
+                Log.d("SeerrApiService", "Auth token is about to expire, refreshing...")
+                when (val loginResult = sessionRefresher.refresh(generationSeen = sessionRefresher.generation)) {
+                    is ApiResult.Success -> Log.d("SeerrApiService", "Token refreshed successfully")
+                    is ApiResult.Error -> {
+                        Log.e("SeerrApiService", "Failed to refresh token: ${loginResult.exception.message}")
+                        DiagnosticsLog.record(
+                            context = context,
+                            category = context.getString(R.string.diagnostics_categorySignIn),
+                            summary = "Session expired and could not sign in again",
+                            detail = "The saved session expired and the app's attempt to sign in " +
+                                "again was rejected. This is what being signed out unexpectedly " +
+                                "looks like.\n\nAuth type: ${config.getAuthType()}\n" +
+                                "Error: ${loginResult.exception.message}"
+                        )
+                        return@withContext loginResult
+                    }
+                    is ApiResult.Loading -> {
+                        Log.e("SeerrApiService", "Unexpected loading state during token refresh")
+                        return@withContext ApiResult.Error(Exception("Unexpected loading state"))
                     }
                 }
             }
 
             // A 401 below re-signs in only if no other request has signed in since this one was
-            // sent (see refreshSessionOnce).
-            val generationAtRequest = sessionGeneration
+            // sent (see SessionRefresher).
+            val generationAtRequest = sessionRefresher.generation
             val requestUrl = if (raw) endpoint else "$apiUrl/$endpoint"
             val response: HttpResponse = client.request {
-                url {
-                    if (raw) {
-                        takeFrom(endpoint)
-                    } else {
-                        takeFrom("$apiUrl/$endpoint")
-                    }
-                }
+                url { takeFrom(requestUrl) }
                 this.method = method
-                
-                // Add custom headers if provided
-                headers?.forEach { (key, value) ->
-                    header(key, value)
-                }
-
+                headers?.forEach { (key, value) -> header(key, value) }
                 applySeerrAuthHeaders(endpoint, raw, method)
-                
                 if (method == HttpMethod.Post && body != null) {
                     header("Content-Type", "application/json")
                 }
-                body?.let { 
-                    setBody(it)
-                }
+                body?.let { setBody(it) }
             }
 
             if (!raw) {
                 mergeCookiesFromSeerrResponse(response)
             }
-            
-            // Log request and response in a single line
-            Log.d("SeerrApiService", "${method.value} $requestUrl - Status: ${response.status.value}")
-            
+
+            val retryNote = if (retryCount > 0) " (retry $retryCount)" else ""
+            Log.d("SeerrApiService", "${method.value} $requestUrl - Status: ${response.status.value}$retryNote")
+
             // Handle 404 errors before attempting to parse the response
             if (response.status.value == 404) {
                 val errorBody = try {
@@ -1117,42 +1085,37 @@ class SeerrApiService @Inject constructor(
             }
 
             when {
-                raw -> {
-                    // For raw calls, return the HttpResponse as is
-                    ApiResult.Success(response as T)
-                }
-                response.status.isSuccess() -> {
-                    when (T::class) {
-                        Boolean::class -> ApiResult.Success(true as T)
-                        Unit::class -> ApiResult.Success(Unit as T)
-                        // HttpResponse is an interface with no serializer, so it must never reach
-                        // decodeFromString below — that throws SerializationException at runtime and
-                        // gets swallowed into ApiResult.Error (this broke every genre endpoint in
-                        // 0.28.06). Return the response itself, matching the raw = true branch above
-                        // and the pre-0.28.06 `response.body()` behavior.
-                        HttpResponse::class -> ApiResult.Success(response as T)
-                        else -> {
-                            // Read the body as text first so that, on a parse failure, we can log
-                            // the raw JSON for diagnosis (backend-shape drift between Overseerr/Seerr
-                            // variants). Gated to debug builds to avoid leaking tokens/PII in release logs.
-                            val bodyText = response.bodyAsText()
-                            try {
-                                ApiResult.Success(json.decodeFromString<T>(bodyText))
-                            } catch (e: kotlinx.serialization.SerializationException) {
-                                if (BuildConfig.DEBUG) {
-                                    Log.e("SeerrApiService", "JSON parse failure for $requestUrl. Raw body: $bodyText", e)
-                                }
-                                DiagnosticsLog.record(
-                                    context = context,
-                                    category = context.getString(R.string.diagnostics_categoryServerResponse),
-                                    summary = "Could not read the server's response for ${redactForDiagnostics(requestUrl)}",
-                                    detail = "The server replied successfully but in a shape the app did not expect. " +
-                                        "This usually means an Overseerr/Jellyseerr version difference.\n\n" +
-                                        "Request: $method ${redactForDiagnostics(requestUrl)}\n" +
-                                        "Error: ${e.message}"
-                                )
-                                ApiResult.Error(e)
+                // For raw calls, return the HttpResponse as is
+                raw -> ApiResult.Success(response)
+                response.status.isSuccess() -> when (type.classifier) {
+                    Boolean::class -> ApiResult.Success(true)
+                    Unit::class -> ApiResult.Success(Unit)
+                    // HttpResponse is an interface with no serializer, so it must never reach
+                    // decodeFromString below — that throws SerializationException at runtime and
+                    // gets swallowed into ApiResult.Error (this broke every genre endpoint in
+                    // 0.28.06). Return the response itself, matching the raw branch above.
+                    HttpResponse::class -> ApiResult.Success(response)
+                    else -> {
+                        // Read the body as text first so that, on a parse failure, we can log
+                        // the raw JSON for diagnosis (backend-shape drift between Overseerr/Seerr
+                        // variants). Gated to debug builds to avoid leaking tokens/PII in release logs.
+                        val bodyText = response.bodyAsText()
+                        try {
+                            ApiResult.Success(json.decodeFromString(json.serializersModule.serializer(type), bodyText))
+                        } catch (e: kotlinx.serialization.SerializationException) {
+                            if (BuildConfig.DEBUG) {
+                                Log.e("SeerrApiService", "JSON parse failure for $requestUrl. Raw body: $bodyText", e)
                             }
+                            DiagnosticsLog.record(
+                                context = context,
+                                category = context.getString(R.string.diagnostics_categoryServerResponse),
+                                summary = "Could not read the server's response for ${redactForDiagnostics(requestUrl)}",
+                                detail = "The server replied successfully but in a shape the app did not expect. " +
+                                    "This usually means an Overseerr/Jellyseerr version difference.\n\n" +
+                                    "Request: $method ${redactForDiagnostics(requestUrl)}\n" +
+                                    "Error: ${e.message}"
+                            )
+                            ApiResult.Error(e)
                         }
                     }
                 }
@@ -1162,31 +1125,20 @@ class SeerrApiService @Inject constructor(
                     } catch (_: Exception) {
                         "Unable to read error response body"
                     }
-                    Log.e("SeerrApiService", "Request failed with status ${response.status.value}")
+                    Log.e("SeerrApiService", "Request failed with status ${response.status.value}$retryNote")
                     Log.e("SeerrApiService", "Error response body: $errorBody")
 
-                    // Check if this is an authentication error and we should retry
+                    // Session expired or rejected: sign in again (shared with any other request
+                    // that hit the same expiry) and retry this request once.
                     if (isAuthenticationError(response.status.value, errorBody) &&
-                        isSessionBasedAuth(config.getAuthType()) && 
-                        retryCount == 0) {
-                        
+                        isSessionBasedAuth(config.getAuthType()) &&
+                        retryCount == 0
+                    ) {
                         Log.d("SeerrApiService", "Authentication error detected, attempting token refresh and retry...")
-                        
-                        // Sign in again (shared with any other request that hit the same expiry)
-                        when (val loginResult = refreshSessionOnce(generationSeen = generationAtRequest)) {
+                        when (val loginResult = sessionRefresher.refresh(generationSeen = generationAtRequest)) {
                             is ApiResult.Success -> {
                                 Log.d("SeerrApiService", "Token refreshed successfully, retrying request...")
-                                // Retry the request with the new token using the non-inline function
-                                // Note: retryCount is 0 here, so we set it to 1 to prevent infinite retries
-                                return@withContext executeApiCallWithRetry(
-                                    endpoint = endpoint,
-                                    method = method,
-                                    body = body,
-                                    raw = false,
-                                    testResponse = testResponse,
-                                    headers = headers,
-                                    retryCount = 1
-                                )
+                                return@withContext executeApiCall(endpoint, method, body, raw = false, headers, type, retryCount = 1)
                             }
                             is ApiResult.Error -> {
                                 Log.e("SeerrApiService", "Failed to refresh token during retry: ${loginResult.exception.message}")
@@ -1206,152 +1158,7 @@ class SeerrApiService @Inject constructor(
                             }
                         }
                     }
-                    
-                    // Recorded here rather than in handleApiException: an error *status* is a normal
-                    // response, so it never throws and never reaches that handler. This is the most
-                    // common real-world failure (server down, wrong API key, endpoint missing on an
-                    // older Overseerr/Jellyseerr) and previously left no trace outside logcat.
-                    DiagnosticsLog.record(
-                        context = context,
-                        category = context.getString(R.string.diagnostics_categoryServerRequest),
-                        summary = "${response.status.value} ${response.status.description} from ${redactForDiagnostics(requestUrl)}",
-                        detail = "The server rejected the request.\n\n" +
-                            "Request: $method ${redactForDiagnostics(requestUrl)}\n" +
-                            "Status: ${response.status}\n" +
-                            "Response: ${errorBody.take(600)}"
-                    )
-                    ApiResult.Error(Exception("HTTP Error: ${response.status} - $errorBody"), response.status.value)
-                }
-            }
-        } catch (e: Exception) {
-            handleApiException(e, if (raw) endpoint else "$apiUrl/$endpoint", method)
-        }
-    }
 
-    /**
-     * Non-inline version of executeApiCall for retry logic to avoid recursive inline function calls
-     */
-    private suspend inline fun <reified T> executeApiCallWithRetry(
-        endpoint: String,
-        method: HttpMethod = HttpMethod.Get,
-        body: String? = null,
-        raw: Boolean = false,
-        testResponse: String? = null,
-        headers: Map<String, String>? = null,
-        retryCount: Int = 0
-    ): ApiResult<T> = withContext(Dispatchers.IO) {
-        if (testResponse != null) {
-            try {
-                // Parse the test response directly
-                return@withContext when (T::class) {
-                    Boolean::class -> ApiResult.Success(true as T)
-                    Unit::class -> ApiResult.Success(Unit as T)
-                    else -> ApiResult.Success(json.decodeFromString<T>(testResponse))
-                }
-            } catch (e: Exception) {
-                Log.e("SeerrApiService", "Error parsing test response", e)
-                return@withContext ApiResult.Error(e)
-            }
-        }
-
-        // Mirrors the guard in executeApiCall — see the note there.
-        if (!raw && SharedPreferencesUtil.sanitizeHostnameForApi(config.hostname).isBlank()) {
-            return@withContext ApiResult.Error(Exception("No Seerr server is configured."))
-        }
-
-        try {
-            val requestUrl = if (raw) endpoint else "$apiUrl/$endpoint"
-            val response: HttpResponse = client.request {
-                url {
-                    if (raw) {
-                        takeFrom(endpoint)
-                    } else {
-                        takeFrom("$apiUrl/$endpoint")
-                    }
-                }
-                this.method = method
-                
-                // Add custom headers if provided
-                headers?.forEach { (key, value) ->
-                    header(key, value)
-                }
-
-                applySeerrAuthHeaders(endpoint, raw, method)
-                
-                if (method == HttpMethod.Post && body != null) {
-                    header("Content-Type", "application/json")
-                }
-                body?.let { 
-                    setBody(it)
-                }
-            }
-
-            if (!raw) {
-                mergeCookiesFromSeerrResponse(response)
-            }
-            
-            // Log request and response in a single line
-            Log.d("SeerrApiService", "${method.value} $requestUrl - Status: ${response.status.value} (retry $retryCount)")
-            
-            // Handle 404 errors before attempting to parse the response
-            if (response.status.value == 404) {
-                val errorBody = try {
-                    response.bodyAsText()
-                } catch (_: Exception) {
-                    "Unable to read error response body"
-                }
-                Log.e("SeerrApiService", "Resource not found: $requestUrl")
-                Log.e("SeerrApiService", "404 Response body: $errorBody")
-                return@withContext ApiResult.Error(Exception("Resource not found: $errorBody"), 404)
-            }
-
-            when {
-                raw -> {
-                    // For raw calls, return the HttpResponse as is
-                    ApiResult.Success(response as T)
-                }
-                response.status.isSuccess() -> {
-                    when (T::class) {
-                        Boolean::class -> ApiResult.Success(true as T)
-                        Unit::class -> ApiResult.Success(Unit as T)
-                        // Must mirror executeApiCall exactly — see the note there. This copy runs
-                        // after a token refresh, so omitting it would break the same endpoints only
-                        // for session-auth users whose token expired mid-session.
-                        HttpResponse::class -> ApiResult.Success(response as T)
-                        else -> {
-                            // Read the body as text first so that, on a parse failure, we can log
-                            // the raw JSON for diagnosis (backend-shape drift between Overseerr/Seerr
-                            // variants). Gated to debug builds to avoid leaking tokens/PII in release logs.
-                            val bodyText = response.bodyAsText()
-                            try {
-                                ApiResult.Success(json.decodeFromString<T>(bodyText))
-                            } catch (e: kotlinx.serialization.SerializationException) {
-                                if (BuildConfig.DEBUG) {
-                                    Log.e("SeerrApiService", "JSON parse failure for $requestUrl. Raw body: $bodyText", e)
-                                }
-                                DiagnosticsLog.record(
-                                    context = context,
-                                    category = context.getString(R.string.diagnostics_categoryServerResponse),
-                                    summary = "Could not read the server's response for ${redactForDiagnostics(requestUrl)}",
-                                    detail = "The server replied successfully but in a shape the app did not expect. " +
-                                        "This usually means an Overseerr/Jellyseerr version difference.\n\n" +
-                                        "Request: $method ${redactForDiagnostics(requestUrl)}\n" +
-                                        "Error: ${e.message}"
-                                )
-                                ApiResult.Error(e)
-                            }
-                        }
-                    }
-                }
-                else -> {
-                    val errorBody = try {
-                        response.bodyAsText()
-                    } catch (_: Exception) {
-                        "Unable to read error response body"
-                    }
-                    Log.e("SeerrApiService", "Request failed with status ${response.status.value} (retry $retryCount)")
-                    Log.e("SeerrApiService", "Error response body: $errorBody")
-                    
                     // Recorded here rather than in handleApiException: an error *status* is a normal
                     // response, so it never throws and never reaches that handler. This is the most
                     // common real-world failure (server down, wrong API key, endpoint missing on an
@@ -1387,34 +1194,15 @@ class SeerrApiService @Inject constructor(
         if (statusCode == 403 && errorBody.contains("invalid csrf token", ignoreCase = true)) {
             return false
         }
-        return statusCode == 401 ||
-            statusCode == 403 ||
-            errorBody.contains("unauthorized", ignoreCase = true) ||
-            errorBody.contains("forbidden", ignoreCase = true) ||
-            errorBody.contains("authentication", ignoreCase = true) ||
-            errorBody.contains("login", ignoreCase = true)
+        // Status only: matching words like "login" in the body re-sent failed requests (a POST twice).
+        // Seerr answers an expired session with 403, so both codes count.
+        return statusCode == 401 || statusCode == 403
     }
 
-    private val sessionRefreshLock = Mutex()
-
-    // Bumped after every successful sign-in in refreshSessionOnce. The token object itself can't
-    // tell callers apart: mergeCookiesFromSeerrResponse replaces it whenever a response (even the
-    // 401) sets a session or CSRF cookie.
-    @Volatile
-    private var sessionGeneration = 0
-
-    /**
-     * Signs in again for a request whose session expired or was rejected. Home rows load in
-     * parallel, so a dozen requests can meet the same expired session at once; before this each
-     * of them ran its own login. [generationSeen] is [sessionGeneration] when the caller's request
-     * was sent: if a sign-in has completed since, that session is reused instead of signing in again.
-     */
-    private suspend fun refreshSessionOnce(generationSeen: Int): ApiResult<Unit> =
-        sessionRefreshLock.withLock {
-            if (currentAuthToken != null && sessionGeneration != generationSeen) return@withLock ApiResult.Success(Unit)
-            currentAuthToken = null
-            login().also { if (it is ApiResult.Success) sessionGeneration++ }
-        }
+    private val sessionRefresher = SessionRefresher(
+        hasSession = { currentAuthToken != null },
+        signIn = { currentAuthToken = null; login() }
+    )
 
     private suspend fun login(): ApiResult<Unit> {
         Log.d("SeerrApiService", "🔄 Starting login process...")
@@ -1422,7 +1210,7 @@ class SeerrApiService @Inject constructor(
         try {
             when (config.getAuthType()) {
                 AuthType.LocalUser -> {
-                    Log.d("SeerrApiService", "🔐 Attempting local user login for user: ${config.username}")
+                    Log.d("SeerrApiService", "🔐 Attempting local user login (username ${if (config.username.isNotBlank()) "present" else "missing"})")
                     Log.d("SeerrApiService", "🔗 Auth endpoint: $apiUrl/auth/local")
                     
                     val authRequest = AuthRequest(config.username, config.password)
@@ -1439,7 +1227,7 @@ class SeerrApiService @Inject constructor(
                     return handleAuthResponse(authResponse)
                 }
                 AuthType.Jellyfin -> {
-                    Log.d("SeerrApiService", "Attempting Jellyfin login for user: ${config.username}")
+                    Log.d("SeerrApiService", "Attempting Jellyfin login (username ${if (config.username.isNotBlank()) "present" else "missing"})")
                     Log.d("SeerrApiService", "Auth endpoint: $apiUrl/auth/jellyfin")
                     
                     val jellyfinRequest = JellyfinAuthRequest(
@@ -1499,7 +1287,7 @@ class SeerrApiService @Inject constructor(
                     return handleAuthResponse(authResponse)
                 }
                 AuthType.Emby -> {
-                    Log.d("SeerrApiService", "Attempting Emby login for user: ${config.username}")
+                    Log.d("SeerrApiService", "Attempting Emby login (username ${if (config.username.isNotBlank()) "present" else "missing"})")
                     Log.d("SeerrApiService", "Auth endpoint: $apiUrl/auth/jellyfin")
                     
                     val embyRequest = EmbyAuthRequest(
@@ -1534,7 +1322,7 @@ class SeerrApiService @Inject constructor(
                         }
                         method = HttpMethod.Post
                         headers.append("Content-Type", "application/json")
-                        setBody("""{"authToken": "${config.plexAuthToken}"}""")
+                        setBody(json.encodeToString(mapOf("authToken" to config.plexAuthToken)))
                     }
                     return handleAuthResponse(authResponse)
                 }
@@ -1576,7 +1364,7 @@ class SeerrApiService @Inject constructor(
 
             val parsed = parseSeerrCookiesFromSetCookieLines(setCookieHeaders)
             val sid = parsed.connectSid ?: run {
-                Log.e("SeerrApiService", "❌ No connect.sid cookie found in headers: $setCookieHeaders")
+                Log.e("SeerrApiService", "❌ No connect.sid cookie in ${setCookieHeaders.size} Set-Cookie header(s): ${setCookieHeaders.map { it.substringBefore('=') }}")
                 return ApiResult.Error(Exception("No session cookie received"))
             }
 
@@ -1603,11 +1391,11 @@ class SeerrApiService @Inject constructor(
         }
     }
 
-    private suspend inline fun <reified T> handleApiException(
+    private suspend fun handleApiException(
         e: Exception,
         fullUrl: String,
         method: HttpMethod
-    ): ApiResult<T> {
+    ): ApiResult.Error {
         // A cancelled caller (screen left, row scrolled away) is not a failed request: rethrow so
         // the coroutine finishes cancelling, rather than recording "Job was cancelled" in
         // Diagnostics and handing back an ApiResult.Error the caller may render or cache. Checked
@@ -2338,7 +2126,7 @@ class SeerrApiService @Inject constructor(
                                 val user = tokenTestResponse.data
                                 persistAuthenticatedUser(user)
                                 Log.d("SeerrApiService", "ID: ${currentUserInfoState?.id}")
-                                Log.d("SeerrApiService", "DisplayName: ${currentUserInfoState?.displayName}")
+                                Log.d("SeerrApiService", "DisplayName: ${if (currentUserInfoState?.displayName.isNullOrBlank()) "missing" else "present"}")
                                 Log.d("SeerrApiService", "Permissions: ${currentUserInfoState?.permissions}")
                                 Log.d("SeerrApiService", "Avatar: ${currentUserInfoState?.remoteAvatarUrl ?: "none"}")
                                 
@@ -4133,3 +3921,26 @@ internal fun appendDisplayLocale(endpoint: String, locale: String): String {
  */
 internal fun resolveRefreshedPermissions(fresh: Int?, lastKnown: Int?): Int =
     fresh ?: lastKnown ?: 0
+/**
+ * Whether [url] points at the Seerr server at [origin]. Compares the parsed host: a prefix match
+ * is not enough, as origin `http://10.0.0.1` would also match `http://10.0.0.12/...`. Scheme and
+ * port may differ, so an http -> https redirect on the same host keeps its credentials.
+ */
+internal fun isSeerrHost(url: okhttp3.HttpUrl, origin: String): Boolean =
+    url.host == origin.toHttpUrlOrNull()?.host
+
+/** Headers that carry Seerr or Cloudflare Access credentials. */
+internal val SEERR_CREDENTIAL_HEADERS = listOf(
+    "X-Api-Key", "Cookie", "X-XSRF-TOKEN", "CF-Access-Client-Id", "CF-Access-Client-Secret"
+)
+
+/**
+ * Drops Seerr credentials from any request not aimed at the Seerr host. Ktor follows redirects
+ * itself, one OkHttp call per hop, and only removes `Authorization` when the host changes; without
+ * this a proxy redirecting to a sign-in portal would receive the API key and session cookie.
+ */
+internal fun stripCredentialsOffSeerrHost(request: okhttp3.Request, origin: String): okhttp3.Request {
+    if (isSeerrHost(request.url, origin)) return request
+    if (SEERR_CREDENTIAL_HEADERS.none { request.header(it) != null }) return request
+    return request.newBuilder().apply { SEERR_CREDENTIAL_HEADERS.forEach { removeHeader(it) } }.build()
+}

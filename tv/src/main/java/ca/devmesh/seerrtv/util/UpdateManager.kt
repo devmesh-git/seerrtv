@@ -13,7 +13,6 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.io.InputStream
 import java.util.concurrent.Executors
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -23,7 +22,6 @@ import android.util.Log
  * Data class representing update information from GitHub Releases API.
  */
 data class UpdateInfo(
-    val latestVersionCode: Int,
     val latestVersionName: String,
     val apkUrl: String,
 )
@@ -54,9 +52,6 @@ class UpdateManager(
     private val context: Context,
     private val updateJsonUrl: String
 ) {
-    private val client = OkHttpClient.Builder()
-        .build()
-    private val executor = Executors.newSingleThreadExecutor()
 
     /**
      * Checks for an available update by fetching from GitHub Releases API.
@@ -72,13 +67,14 @@ class UpdateManager(
         executor.execute {
             try {
                 val request = Request.Builder().url(updateJsonUrl).build()
-                val response = client.newCall(request).execute()
-                if (!response.isSuccessful) {
-                    Log.e("UpdateManager", "Failed to fetch update info: HTTP ${response.code}")
-                    callback.onError("Failed to fetch update info: HTTP ${response.code}")
-                    return@execute
+                val body = client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        Log.e("UpdateManager", "Failed to fetch update info: HTTP ${response.code}")
+                        callback.onError("Failed to fetch update info: HTTP ${response.code}")
+                        return@execute
+                    }
+                    response.body.string()
                 }
-                val body = response.body.string()
                 if (body.isEmpty()) {
                     Log.e("UpdateManager", "Empty response from GitHub API")
                     callback.onError("Empty response from GitHub API")
@@ -123,7 +119,7 @@ class UpdateManager(
 
     /**
      * Parses GitHub Releases API response format.
-     * Extracts version from tag_name, finds APK asset, and derives versionCode from versionName.
+     * Extracts version from tag_name and finds the APK asset for this flavor.
      */
     private fun parseGitHubReleaseResponse(body: String): UpdateInfo? {
         return try {
@@ -132,88 +128,30 @@ class UpdateManager(
             // Remove 'v' prefix if present (e.g., "v0.26.3" -> "0.26.3")
             val versionName = tagName.removePrefix("v")
             
-            // Main: SeerrTV-vX.Y.Z.apk; launcher: SeerrTV-vX.Y.Z.launcher.apk (see isLauncherApkAssetName)
+            // Main: SeerrTV-vX.Y.Z.apk; launcher: SeerrTV-vX.Y.Z.launcher.apk (see isLauncherApkAssetName).
+            // Prefer SeerrTV-v* naming; accept other .apk names of the right flavor.
             val assetsArray = json.getJSONArray("assets")
-            var apkUrl: String? = null
             val wantLauncher = BuildConfig.IS_LAUNCHER_BUILD
-            for (i in 0 until assetsArray.length()) {
-                val asset = assetsArray.getJSONObject(i)
-                val assetName = asset.getString("name")
-                if (!assetName.endsWith(".apk", ignoreCase = true)) continue
-                val isLauncherAsset = isLauncherApkAssetName(assetName)
-                if (isLauncherAsset == wantLauncher) {
-                    // Prefer SeerrTV-v* naming; accept other .apk names if only one flavor is published
-                    if (assetName.startsWith("SeerrTV-v", ignoreCase = true)) {
-                        apkUrl = asset.getString("browser_download_url")
-                        Log.d("UpdateManager", "Found APK asset for ${if (wantLauncher) "launcher" else "app"}: $assetName -> $apkUrl")
-                        break
-                    }
-                    if (apkUrl == null) {
-                        apkUrl = asset.getString("browser_download_url")
-                        Log.d("UpdateManager", "Using APK asset for ${if (wantLauncher) "launcher" else "app"}: $assetName -> $apkUrl")
-                    }
-                }
+            val matching = (0 until assetsArray.length()).map { assetsArray.getJSONObject(it) }.filter {
+                val name = it.getString("name")
+                name.endsWith(".apk", ignoreCase = true) && isLauncherApkAssetName(name) == wantLauncher
             }
-            if (apkUrl == null && !wantLauncher) {
-                // Fallback: first .apk that is not a launcher build (legacy single-APK releases)
-                for (i in 0 until assetsArray.length()) {
-                    val asset = assetsArray.getJSONObject(i)
-                    val assetName = asset.getString("name")
-                    if (assetName.endsWith(".apk", ignoreCase = true) && !isLauncherApkAssetName(assetName)) {
-                        apkUrl = asset.getString("browser_download_url")
-                        Log.d("UpdateManager", "Found APK asset (fallback): $assetName -> $apkUrl")
-                        break
-                    }
-                }
-            }
-            if (apkUrl == null && wantLauncher) {
-                for (i in 0 until assetsArray.length()) {
-                    val asset = assetsArray.getJSONObject(i)
-                    val assetName = asset.getString("name")
-                    if (isLauncherApkAssetName(assetName)) {
-                        apkUrl = asset.getString("browser_download_url")
-                        Log.d("UpdateManager", "Found launcher APK asset (fallback): $assetName -> $apkUrl")
-                        break
-                    }
-                }
-            }
-            if (apkUrl == null) {
+            val asset = matching.firstOrNull { it.getString("name").startsWith("SeerrTV-v", ignoreCase = true) }
+                ?: matching.firstOrNull()
+            if (asset == null) {
                 Log.e("UpdateManager", "No APK asset found in GitHub release for ${if (wantLauncher) "launcher" else "app"}")
                 return null
             }
-            
-            // Derive versionCode from versionName by parsing semantic version
-            // For now, we'll use a simple conversion: 0.26.3 -> 26 * 1000 + 3 = 26003
-            // This allows for versions up to 99.99.999
-            val versionCode = parseVersionCodeFromVersionName(versionName)
-            
+            val apkUrl = asset.getString("browser_download_url")
+            Log.d("UpdateManager", "Found APK asset: ${asset.getString("name")} -> $apkUrl")
+
             UpdateInfo(
-                latestVersionCode = versionCode,
                 latestVersionName = versionName,
                 apkUrl = apkUrl
             )
         } catch (e: Exception) {
             Log.e("UpdateManager", "Failed to parse GitHub release response: ${e.localizedMessage}", e)
             null
-        }
-    }
-    
-    /**
-     * Converts semantic version string (e.g., "0.26.3") to a version code integer.
-     * Format: major * 1000000 + minor * 1000 + patch
-     * Examples: "0.26.3" -> 26003, "1.2.3" -> 1002003
-     * Note: This versionCode is only used for the UpdateInfo data class and is not used for comparison.
-     */
-    private fun parseVersionCodeFromVersionName(versionName: String): Int {
-        return try {
-            val parts = versionName.split(".")
-            val major = parts.getOrElse(0) { "0" }.toIntOrNull() ?: 0
-            val minor = parts.getOrElse(1) { "0" }.toIntOrNull() ?: 0
-            val patch = parts.getOrElse(2) { "0" }.toIntOrNull() ?: 0
-            major * 1000000 + minor * 1000 + patch
-        } catch (e: Exception) {
-            Log.e("UpdateManager", "Failed to parse version code from version name: $versionName", e)
-            0
         }
     }
     
@@ -240,19 +178,19 @@ class UpdateManager(
         executor.execute {
             try {
                 val request = Request.Builder().url(updateInfo.apkUrl).build()
-                val response = client.newCall(request).execute()
-                if (!response.isSuccessful) {
-                    Log.e("UpdateManager", "Failed to download APK: HTTP ${response.code}")
-                    callback.onError("Failed to download APK: HTTP ${response.code}")
-                    return@execute
-                }
-                val body = response.body
                 val apkFile = File(context.cacheDir, "update_download.apk")
-                Log.d("UpdateManager", "Writing APK to ${apkFile.absolutePath}")
-                if (!writeResponseBodyToDisk(body, apkFile, callback)) {
-                    Log.e("UpdateManager", "Failed to save APK file")
-                    callback.onError("Failed to save APK file")
-                    return@execute
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        Log.e("UpdateManager", "Failed to download APK: HTTP ${response.code}")
+                        callback.onError("Failed to download APK: HTTP ${response.code}")
+                        return@execute
+                    }
+                    Log.d("UpdateManager", "Writing APK to ${apkFile.absolutePath}")
+                    if (!writeResponseBodyToDisk(response.body, apkFile, callback)) {
+                        Log.e("UpdateManager", "Failed to save APK file")
+                        callback.onError("Failed to save APK file")
+                        return@execute
+                    }
                 }
                 Log.d("UpdateManager", "APK downloaded successfully: ${apkFile.absolutePath}")
                 callback.onDownloaded(apkFile)
@@ -266,28 +204,26 @@ class UpdateManager(
     private fun writeResponseBodyToDisk(body: ResponseBody, file: File, callback: UpdateDownloadCallback): Boolean {
         Log.d("UpdateManager", "Writing response body to disk at ${file.absolutePath}")
         return try {
-            val inputStream: InputStream = body.byteStream()
-            val outputStream = FileOutputStream(file)
             val fileSize = body.contentLength()
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            var downloaded: Long = 0
-            var read: Int
-            var lastProgress = 0
-            while (inputStream.read(buffer).also { read = it } != -1) {
-                outputStream.write(buffer, 0, read)
-                downloaded += read
-                if (fileSize > 0) {
-                    val progress = (downloaded * 100 / fileSize).toInt()
-                    if (progress != lastProgress) {
-                        Log.d("UpdateManager", "Download progress: $progress% ($downloaded/$fileSize bytes)")
-                        callback.onProgress(progress)
-                        lastProgress = progress
+            body.byteStream().use { inputStream ->
+                FileOutputStream(file).use { outputStream ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var downloaded: Long = 0
+                    var read: Int
+                    var lastProgress = 0
+                    while (inputStream.read(buffer).also { read = it } != -1) {
+                        outputStream.write(buffer, 0, read)
+                        downloaded += read
+                        if (fileSize > 0) {
+                            val progress = (downloaded * 100 / fileSize).toInt()
+                            if (progress != lastProgress) {
+                                callback.onProgress(progress)
+                                lastProgress = progress
+                            }
+                        }
                     }
                 }
             }
-            outputStream.flush()
-            outputStream.close()
-            inputStream.close()
             Log.d("UpdateManager", "Finished writing APK to disk.")
             true
         } catch (e: IOException) {
@@ -321,6 +257,9 @@ class UpdateManager(
 
     companion object {
         private const val DEFAULT_BUFFER_SIZE = 8 * 1024
+        // Shared by every instance: each check used to build its own client and a thread that never ended.
+        private val client = OkHttpClient()
+        private val executor = Executors.newSingleThreadExecutor()
     }
 }
 

@@ -64,7 +64,7 @@ object ServerCertificateTrust {
             .trustManagers.filterIsInstance<X509TrustManager>().first()
     }
 
-    private val trustManager = object : X509ExtendedTrustManager() {
+    internal val trustManager = object : X509ExtendedTrustManager() {
         override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) =
             // No host to match an exception against, so only Android's own checks apply.
             system.checkServerTrusted(chain, authType)
@@ -140,6 +140,11 @@ object ServerCertificateTrust {
 
     fun trust(context: Context, untrusted: Untrusted) {
         prefs(context)
+        remember(untrusted)
+    }
+
+    /** Adds [untrusted] to the trusted list; saved once [prefs] has been set up. */
+    internal fun remember(untrusted: Untrusted) {
         val now = System.currentTimeMillis()
         val entry = TrustedCertificate(
             host = untrusted.host.lowercase(),
