@@ -21,6 +21,7 @@ import ca.devmesh.seerrtv.model.Request
 import ca.devmesh.seerrtv.viewmodel.SeerrViewModel
 import ca.devmesh.seerrtv.model.RelatedVideo
 import kotlin.time.Duration.Companion.milliseconds
+import ca.devmesh.seerrtv.viewmodel.getRequestsForMedia
 
 // Data class to hold media status information
 data class MediaStatusInfo(

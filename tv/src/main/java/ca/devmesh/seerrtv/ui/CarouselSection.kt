@@ -23,6 +23,9 @@ import coil3.ImageLoader
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+import ca.devmesh.seerrtv.viewmodel.getCategoryCardList
+import ca.devmesh.seerrtv.viewmodel.loadMoreForCategory
+import ca.devmesh.seerrtv.viewmodel.updateCategorySize
 
 @Composable
 fun CarouselSection(

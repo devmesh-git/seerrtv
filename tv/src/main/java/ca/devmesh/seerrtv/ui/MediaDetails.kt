@@ -82,6 +82,17 @@ import coil3.request.ImageRequest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+import ca.devmesh.seerrtv.viewmodel.addToWatchlist
+import ca.devmesh.seerrtv.viewmodel.clearNoRatingsTracking
+import ca.devmesh.seerrtv.viewmodel.clearSimilarMediaPages
+import ca.devmesh.seerrtv.viewmodel.deleteRequest
+import ca.devmesh.seerrtv.viewmodel.forceRefreshMediaDetails
+import ca.devmesh.seerrtv.viewmodel.getMediaDetails
+import ca.devmesh.seerrtv.viewmodel.getRequestForMedia
+import ca.devmesh.seerrtv.viewmodel.getRequestsForMedia
+import ca.devmesh.seerrtv.viewmodel.getSimilarMedia
+import ca.devmesh.seerrtv.viewmodel.isInWatchlist
+import ca.devmesh.seerrtv.viewmodel.removeFromWatchlist
 
 /**
  * A stable state holder for the RequestActionModal to prevent recreation during recomposition

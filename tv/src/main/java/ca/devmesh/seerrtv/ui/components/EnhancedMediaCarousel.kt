@@ -36,6 +36,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
+import ca.devmesh.seerrtv.viewmodel.loadMoreForCategory
 
 // Placeholder marker class
 class CarouselPlaceholderItem

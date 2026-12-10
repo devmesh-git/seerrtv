@@ -24,6 +24,8 @@ import ca.devmesh.seerrtv.data.ApiResult
 import ca.devmesh.seerrtv.model.DownloadStatus
 import ca.devmesh.seerrtv.model.MediaDetails
 import ca.devmesh.seerrtv.viewmodel.SeerrViewModel
+import ca.devmesh.seerrtv.viewmodel.startPollingMediaDetails
+import ca.devmesh.seerrtv.viewmodel.stopPollingMediaDetails
 
 private const val TAG = "MediaDownloadStatus"
 

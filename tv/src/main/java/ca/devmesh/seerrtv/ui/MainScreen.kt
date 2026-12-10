@@ -94,6 +94,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
+import ca.devmesh.seerrtv.viewmodel.deleteRequest
+import ca.devmesh.seerrtv.viewmodel.getMediaDetails
+import ca.devmesh.seerrtv.viewmodel.isLoadingMoreCategory
+import ca.devmesh.seerrtv.viewmodel.isLoadingMoreCustomSlider
+import ca.devmesh.seerrtv.viewmodel.loadAllCategories
+import ca.devmesh.seerrtv.viewmodel.loadCustomSlider
+import ca.devmesh.seerrtv.viewmodel.loadMoreForCategory
+import ca.devmesh.seerrtv.viewmodel.refreshAllCategories
+import ca.devmesh.seerrtv.viewmodel.refreshCategory
+import ca.devmesh.seerrtv.viewmodel.refreshCategoryWithForce
+import ca.devmesh.seerrtv.viewmodel.refreshRequestDownloads
+import ca.devmesh.seerrtv.viewmodel.setLoadMoreFlag
 
 // Layout constants for main screen (single source of truth for row alignment and heights)
 private val MEDIA_DETAILS_AREA_HEIGHT = 150.dp

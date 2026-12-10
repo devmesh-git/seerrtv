@@ -7,6 +7,9 @@ import ca.devmesh.seerrtv.data.ApiResult
 import ca.devmesh.seerrtv.model.MediaDetails
 import ca.devmesh.seerrtv.viewmodel.MediaCategory
 import ca.devmesh.seerrtv.viewmodel.SeerrViewModel
+import ca.devmesh.seerrtv.viewmodel.forceRefreshMediaDetails
+import ca.devmesh.seerrtv.viewmodel.refreshCategoryWithForce
+import ca.devmesh.seerrtv.viewmodel.resetApiPagination
 
 class RefreshManager {
     fun handleIssueSuccess(

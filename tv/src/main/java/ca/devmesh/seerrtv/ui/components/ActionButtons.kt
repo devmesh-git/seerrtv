@@ -32,6 +32,7 @@ import ca.devmesh.seerrtv.model.MediaServerType
 import ca.devmesh.seerrtv.util.SharedPreferencesUtil
 import ca.devmesh.seerrtv.viewmodel.SeerrViewModel
 import androidx.core.net.toUri
+import ca.devmesh.seerrtv.viewmodel.getRequestsForMedia
 
 // Tier states for dual-tier request system
 enum class TierState {

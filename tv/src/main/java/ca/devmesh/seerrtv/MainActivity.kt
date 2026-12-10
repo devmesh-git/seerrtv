@@ -115,6 +115,7 @@ import ca.devmesh.seerrtv.data.loadRadarrConfiguration
 import ca.devmesh.seerrtv.data.loadSonarrConfiguration
 import ca.devmesh.seerrtv.data.testAuthentication
 import ca.devmesh.seerrtv.data.testBaseConnection
+import ca.devmesh.seerrtv.viewmodel.loadAllCategories
 
 // Define loading step data class
 data class LoadingStep(val message: String, val type: LoadingStepType)

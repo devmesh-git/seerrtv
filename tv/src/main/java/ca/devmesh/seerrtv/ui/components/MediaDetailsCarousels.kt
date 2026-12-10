@@ -24,6 +24,7 @@ import ca.devmesh.seerrtv.viewmodel.SeerrViewModel
 import coil3.ImageLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import ca.devmesh.seerrtv.viewmodel.loadNextSimilarMediaPage
 
 /**
  * Cast, Crew, and Similar Media carousels for MediaDetails screen
