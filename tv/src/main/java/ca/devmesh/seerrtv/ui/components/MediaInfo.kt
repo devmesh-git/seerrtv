@@ -1,7 +1,11 @@
 package ca.devmesh.seerrtv.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,12 +28,17 @@ import ca.devmesh.seerrtv.util.uiTruncateForDisplay
 
 private val SecondaryText = Color(0xFFD1D5DB)
 
+@Composable
+internal fun detailsTitle(media: MediaDetails): String =
+    media.name ?: media.title ?: stringResource(R.string.mediaDetails_unknownTitle)
+
 /** Status pills, title with year and the "TV-14 | 3 Seasons | Drama" line, above the buttons. */
 @Composable
 fun MediaDetailsTitle(
     media: MediaDetails,
     statusInfo: MediaStatusInfo?,
-    showFourKStatus: Boolean
+    showFourKStatus: Boolean,
+    titleModifier: Modifier = Modifier
 ) {
     statusInfo?.let { info ->
         if (info.hasRegularRequest || (showFourKStatus && info.hasFourKRequest) || info.isAvailable || info.isPartiallyAvailable) {
@@ -50,7 +59,7 @@ fun MediaDetailsTitle(
         MediaType.TV -> media.firstAirDate
         else -> null
     }?.take(4)?.takeIf { it.length == 4 }
-    val title = media.name ?: media.title ?: stringResource(R.string.mediaDetails_unknownTitle)
+    val title = detailsTitle(media)
     Text(
         text = buildAnnotatedString {
             append(title)
@@ -65,7 +74,8 @@ fun MediaDetailsTitle(
         lineHeight = 40.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 2,
-        overflow = TextOverflow.Ellipsis
+        overflow = TextOverflow.Ellipsis,
+        modifier = titleModifier
     )
 
     val attributes = listOfNotNull(
@@ -87,6 +97,26 @@ fun MediaDetailsTitle(
             lineHeight = 20.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** The title beside the top bar icons, for when the full one has scrolled away. */
+@Composable
+fun PinnedDetailsTitle(media: MediaDetails, visible: Boolean) {
+    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
+        Text(
+            text = detailsTitle(media),
+            color = Color.White,
+            fontSize = 20.sp,
+            lineHeight = 24.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            // Centred on the icons, which are 48dp high and 8dp from the top
+            modifier = Modifier
+                .padding(start = DETAILS_START, top = 20.dp)
+                .widthIn(max = 500.dp)
         )
     }
 }

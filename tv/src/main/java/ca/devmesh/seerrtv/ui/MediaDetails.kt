@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -66,6 +67,7 @@ import ca.devmesh.seerrtv.ui.components.AuthenticationErrorHandler
 import ca.devmesh.seerrtv.ui.components.MediaCard
 import ca.devmesh.seerrtv.ui.components.MediaDetailsActionButtons
 import ca.devmesh.seerrtv.ui.components.MediaDetailsContentLayout
+import ca.devmesh.seerrtv.ui.components.PinnedDetailsTitle
 import ca.devmesh.seerrtv.ui.components.MediaDetailsCarousels
 import ca.devmesh.seerrtv.ui.components.findTrailerUrl
 import ca.devmesh.seerrtv.ui.components.getActionButtonStates
@@ -1905,6 +1907,8 @@ fun MediaDetails(
                     }
                 }
 
+                var titleScrolledAway by remember { mutableStateOf(false) }
+
                 // Backdrop
                 Box(
                     modifier = Modifier
@@ -2036,7 +2040,11 @@ fun MediaDetails(
                                     MediaDetailsTitle(
                                         media = media,
                                         statusInfo = stateManager.statusInfo,
-                                        showFourKStatus = has4kCapability
+                                        showFourKStatus = has4kCapability,
+                                        titleModifier = Modifier.onGloballyPositioned {
+                                            // The bounds are clipped to the scroll area
+                                            titleScrolledAway = it.boundsInRoot().isEmpty
+                                        }
                                     )
                                     MediaDetailsActionButtons(
                                         buttons = buttons,
@@ -2080,6 +2088,8 @@ fun MediaDetails(
                             onSectionPlaced = { area, coordinates -> sections[area] = coordinates }
                         )
                     }
+
+                    PinnedDetailsTitle(media = media, visible = titleScrolledAway)
                 }
                 val density = LocalDensity.current
                 /** Scroll position that puts a section's heading just below the top bar. */
