@@ -78,6 +78,7 @@ import ca.devmesh.seerrtv.viewmodel.refreshRequestDownloads
 import ca.devmesh.seerrtv.viewmodel.setLoadMoreFlag
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 
 // Layout constants for main screen (single source of truth for row alignment and heights)
 internal val MEDIA_DETAILS_AREA_HEIGHT = 150.dp
@@ -226,8 +227,9 @@ fun MainScreen(
 
     // Selected state for custom slider rows (null = no custom row focused)
     // Declared here so the focus sync LaunchedEffect below can reference them
-    val selectedCustomSliderId = remember { mutableStateOf<Int?>(null) }
-    val selectedCustomSliderItemIndex = remember { mutableIntStateOf(0) }
+    // Saveable so coming back from details returns to the same slider card
+    val selectedCustomSliderId = rememberSaveable { mutableStateOf<Int?>(null) }
+    val selectedCustomSliderItemIndex = rememberSaveable { mutableIntStateOf(0) }
 
     // CONSOLIDATED: Bidirectional sync between AppFocusManager and local state
     LaunchedEffect(currentAppFocus, selectedCategory.value, selectedMediaIndex.value) {
@@ -1078,9 +1080,16 @@ fun MainScreen(
                 if (backStackEntry.destination.route == "main") {
                     // Only reset focus if we're not returning from discovery
                     if (currentBackStackEntry != "discovery_to_main") {
+                        val sliderId = selectedCustomSliderId.value
+                        // The slider can be gone by now, e.g. after switching profiles
+                        val sliderStillShown = allActiveRows.any { it is ActiveRow.Custom && it.sliderId == sliderId }
                         appFocusManager.setFocus(
                             AppFocusState.MainScreen(
-                                MainScreenFocusState.CategoryRow(selectedCategory.value)
+                                if (sliderId != null && sliderStillShown) {
+                                    MainScreenFocusState.CustomSliderItem(sliderId, selectedCustomSliderItemIndex.intValue)
+                                } else {
+                                    MainScreenFocusState.CategoryRow(selectedCategory.value)
+                                }
                             )
                         )
                         mainFocusRequester.requestFocus()
