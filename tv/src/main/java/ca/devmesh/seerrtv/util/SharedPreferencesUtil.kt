@@ -139,8 +139,6 @@ object SharedPreferencesUtil {
         "skip_profile_selection_once"
     private const val KEY_PROFILE_SELECTION_TARGET_PROFILE_ID =
         "profile_selection_target_profile_id"
-    private const val KEY_PROFILE_SELECTION_TARGET_POST_ACTIVATION_ROUTE =
-        "profile_selection_target_post_activation_route"
     private const val KEY_PROFILE_SELECTION_COMPLETED = "profile_selection_completed"
     private const val KEY_FORCE_SPLASH_RESET_ON_NEXT = "force_splash_reset_on_next"
     private const val KEY_PENDING_NEW_PROFILE_CREATION = "pending_new_profile_creation"
@@ -957,35 +955,9 @@ object SharedPreferencesUtil {
         return current
     }
 
-    fun setProfileSelectionTargetPostActivationRoute(context: Context, route: String?) {
-        val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        // MainActivity.onCreate calls this on every launch, before setContent. `commit()` rewrites
-        // and fsyncs the whole prefs file on the main thread while the window is being added, so
-        // skip it when the stored value already matches — the steady state after the first run.
-        if (sharedPrefs.getString(KEY_PROFILE_SELECTION_TARGET_POST_ACTIVATION_ROUTE, null) == route) return
-        sharedPrefs.edit(commit = true) {
-            if (route == null) {
-                remove(KEY_PROFILE_SELECTION_TARGET_POST_ACTIVATION_ROUTE)
-            } else {
-                putString(KEY_PROFILE_SELECTION_TARGET_POST_ACTIVATION_ROUTE, route)
-            }
-        }
-    }
-
-    fun consumeProfileSelectionTargetPostActivationRoute(context: Context): String? {
-        val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val current = sharedPrefs.getString(KEY_PROFILE_SELECTION_TARGET_POST_ACTIVATION_ROUTE, null)
-        if (!current.isNullOrBlank()) {
-            sharedPrefs.edit(commit = true) {
-                remove(KEY_PROFILE_SELECTION_TARGET_POST_ACTIVATION_ROUTE)
-            }
-        }
-        return current
-    }
-
     fun setProfileSelectionCompleted(context: Context, completed: Boolean) {
         val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        // Same as above: called unconditionally from MainActivity.onCreate, so avoid a main-thread
+        // Called unconditionally from MainActivity.onCreate, so avoid a main-thread
         // fsync when the value is unchanged.
         val unchanged = sharedPrefs.contains(KEY_PROFILE_SELECTION_COMPLETED) &&
             sharedPrefs.getBoolean(KEY_PROFILE_SELECTION_COMPLETED, false) == completed

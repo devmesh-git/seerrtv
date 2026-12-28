@@ -3,7 +3,6 @@ package ca.devmesh.seerrtv.ui.components
 import androidx.compose.runtime.*
 import androidx.navigation.NavController
 import ca.devmesh.seerrtv.BuildConfig
-import android.content.Context
 import ca.devmesh.seerrtv.ui.focus.AppFocusManager
 import ca.devmesh.seerrtv.ui.focus.AppFocusState
 import ca.devmesh.seerrtv.ui.focus.DpadController
@@ -12,7 +11,6 @@ import ca.devmesh.seerrtv.ui.focus.TopBarFocus
 import ca.devmesh.seerrtv.ui.focus.createTopBarDpadConfig
 import ca.devmesh.seerrtv.ui.focus.rememberStableDpadConfig
 import android.util.Log
-import ca.devmesh.seerrtv.util.SharedPreferencesUtil
 
 /**
  * TopBar controller that handles its own DPAD navigation and business logic.
@@ -21,7 +19,6 @@ import ca.devmesh.seerrtv.util.SharedPreferencesUtil
 @Composable
 fun TopBarController(
     navController: NavController,
-    context: Context,
     appFocusManager: AppFocusManager,
     dpadController: DpadController,
     onOpenSettingsMenu: () -> Unit,
@@ -301,10 +298,6 @@ fun TopBarController(
                         if (BuildConfig.DEBUG) {
                             Log.d("TopBarController", "🔄 handleEnter: Opening profile selector")
                         }
-                        SharedPreferencesUtil.setProfileSelectionTargetPostActivationRoute(
-                            context,
-                            "splash"
-                        )
                         navController.navigate("profile_select")
                     }
                 }

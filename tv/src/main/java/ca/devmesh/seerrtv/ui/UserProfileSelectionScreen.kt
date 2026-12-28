@@ -103,27 +103,18 @@ fun UserProfileSelectionScreen(
     fun activateProfile(profile: UserProfile) {
         SharedPreferencesUtil.setActiveProfileId(context, profile.id)
         // SeerrApiService is a singleton, so switching profiles must update its in-memory config.
-        // We navigate directly to `main` to avoid relying on the splash startup state machine.
         apiService.updateConfig(profile.config)
-
-        val postActivationRoute =
-            SharedPreferencesUtil.consumeProfileSelectionTargetPostActivationRoute(context)
-                ?: "main"
 
         // A successful profile switch should not bounce back to selector during startup validation.
         SharedPreferencesUtil.setSkipProfileSelectionOnce(context, true)
 
-        // We may be navigating to `splash` only to allow `MainActivity` to run its startup validation,
-        // but we already handled profile PIN entry here. Prevent `MainActivity` from pushing us
-        // back to `profile_select` after auth succeeds.
-        if (postActivationRoute == "splash") {
-            // Ensure MainActivity re-runs splash validation with the newly selected profile.
-            SharedPreferencesUtil.setForceSplashResetOnNext(context, true)
-        }
+        // Always through `splash`: only its validation signs in fully and loads the new user, their
+        // permissions and Sonarr/Radarr. Going straight to `main` kept the previous user's rows.
+        SharedPreferencesUtil.setForceSplashResetOnNext(context, true)
         // Gate splash authentication/validation until the user has chosen/unlocked a profile.
         SharedPreferencesUtil.setProfileSelectionCompleted(context, completed = true)
 
-        navController.navigate(postActivationRoute) {
+        navController.navigate("splash") {
             popUpTo(route) { inclusive = true }
         }
 

@@ -703,10 +703,6 @@ class MainActivity : AppCompatActivity() {
         val shouldSelectProfileAtStartup =
             startupProfiles.size > 1 ||
                 (startupProfiles.size == 1 && startupActiveProfile?.pinHash?.isNotBlank() == true)
-        SharedPreferencesUtil.setProfileSelectionTargetPostActivationRoute(
-            this,
-            if (shouldSelectProfileAtStartup) "splash" else null
-        )
         val shouldSkipSelectionOnce = SharedPreferencesUtil.shouldSkipProfileSelectionOnce(this)
         SharedPreferencesUtil.setProfileSelectionCompleted(
             this,
@@ -1549,7 +1545,6 @@ fun SeerrTVApp(
         if (shouldShowTopBar) {
             TopBarController(
                 navController = navController,
-                context = context,
                 appFocusManager = appFocusManager,
                 dpadController = dpadController,
                 onOpenSettingsMenu = onOpenSettingsMenu,

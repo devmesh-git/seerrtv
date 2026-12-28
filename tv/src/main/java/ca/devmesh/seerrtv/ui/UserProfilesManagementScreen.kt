@@ -316,7 +316,9 @@ fun UserProfilesManagementScreen(
                                 apiService.updateConfig(remainingActiveProfile.config)
                                 SharedPreferencesUtil.setProfileSelectionCompleted(context, completed = true)
                                 SharedPreferencesUtil.setSkipProfileSelectionOnce(context, true)
-                                navController.navigate("main") {
+                                // Sign in fully as the remaining profile (see activateProfile).
+                                SharedPreferencesUtil.setForceSplashResetOnNext(context, true)
+                                navController.navigate("splash") {
                                     popUpTo(route) { inclusive = true }
                                 }
                                 val activity = context as? Activity
@@ -331,10 +333,6 @@ fun UserProfilesManagementScreen(
                             // Multiple profiles left or a PIN-protected sole profile: require profile selection.
                             else -> {
                                 SharedPreferencesUtil.setProfileSelectionCompleted(context, completed = false)
-                                SharedPreferencesUtil.setProfileSelectionTargetPostActivationRoute(
-                                    context,
-                                    "main"
-                                )
                                 navController.navigate("profile_select") {
                                     popUpTo(route) { inclusive = true }
                                 }

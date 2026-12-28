@@ -44,13 +44,13 @@
 
 ### Home screen after switching to a profile on another server
 
-- **Symptom** – After switching between profiles on two different servers, the home screen could keep showing the previous profile's rows, including its watchlist.
+- **Symptom** – After switching between profiles on two different servers, the home screen could keep showing the previous profile's rows, including its watchlist. The same could happen after deleting a profile and choosing another.
 
-- **Cause** – SeerrTV refreshed the rows only when the user's ID changed. IDs repeat between servers: the first admin is ID 1 on each of them.
+- **Cause** – SeerrTV refreshed the rows only when the user's ID changed. IDs repeat between servers: the first admin is ID 1 on each of them. After deleting a profile, the app also went straight to the home screen without the full sign-in that loads the new user and their permissions.
 
-- **Fix** – The server now counts too, so switching servers always reloads the home screen.
+- **Fix** – The server now counts too, so switching servers always reloads the home screen. Every profile change now goes through the full sign-in, also after deleting one.
 
-- **Verified** – On a Google TV emulator: switching between user 1 on one server and user 1 on another replaced every row with the new server's titles.
+- **Verified** – On a Google TV emulator: switching between user 1 on one server and user 1 on another replaced every row with the new server's titles, when switching, adding a profile, and choosing another after deleting one.
 
 ### Security: Plex sign-in details were written to the device log
 
