@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,99 +60,100 @@ fun MainTopBar(
     showMoviesIcon: Boolean = true,
     showSeriesIcon: Boolean = true
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(80.dp)
-            // Remove black background to allow content to show through
-    ) {
-        // Refresh hint - only shown when in top bar and not refreshing. It is centered in the
-        // space left of the icons so longer translations can't run underneath them.
-        RefreshHint(
-            visible = showRefreshHint && isInTopBar && !isRefreshRowVisible,
-            modifier = Modifier.weight(1f)
-        )
-
-        // Icons row with clock
+    Box(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
-                .padding(top = 8.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxWidth()
+                .height(80.dp),
+            horizontalArrangement = Arrangement.End
         ) {
-            val activeProfile: UserProfile? = SharedPreferencesUtil.getActiveProfile(context)
-            val avatarInitials = activeProfile?.avatarInitials?.take(2) ?: "??"
-            val avatarColor = AvatarColor.fromKey(activeProfile?.avatarColor).toColor()
-            val remoteAvatarUrl = activeProfile?.remoteAvatarUrl?.takeIf { it.isNotBlank() }
-                ?: SharedPreferencesUtil.getRemoteAvatarUrl(context)
+            // Icons row with clock
+            Row(
+                modifier = Modifier
+                    .padding(top = 8.dp, end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val activeProfile: UserProfile? = SharedPreferencesUtil.getActiveProfile(context)
+                val avatarInitials = activeProfile?.avatarInitials?.take(2) ?: "??"
+                val avatarColor = AvatarColor.fromKey(activeProfile?.avatarColor).toColor()
+                val remoteAvatarUrl = activeProfile?.remoteAvatarUrl?.takeIf { it.isNotBlank() }
+                    ?: SharedPreferencesUtil.getRemoteAvatarUrl(context)
 
-            TopBarIcon(
-                icon = Icons.Default.Settings,
-                label = stringResource(R.string.mainScreen_settings),
-                isFocused = isSettingsFocused
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-
-            // Series icon (hidden when already on Series browse to avoid nesting)
-            if (showSeriesIcon) {
                 TopBarIcon(
-                    icon = AppIcons.Tv,
-                    label = stringResource(R.string.browse_series),
-                    isFocused = isSeriesFocused
+                    icon = Icons.Default.Settings,
+                    label = stringResource(R.string.mainScreen_settings),
+                    isFocused = isSettingsFocused
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-            }
 
-            // Movies icon (hidden when already on Movies browse to avoid nesting)
-            if (showMoviesIcon) {
-                TopBarIcon(
-                    icon = AppIcons.Movie,
-                    label = stringResource(R.string.browse_movies),
-                    isFocused = isMoviesFocused
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-            }
+                // Series icon (hidden when already on Series browse to avoid nesting)
+                if (showSeriesIcon) {
+                    TopBarIcon(
+                        icon = AppIcons.Tv,
+                        label = stringResource(R.string.browse_series),
+                        isFocused = isSeriesFocused
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
 
-            // Search icon (optional)
-            if (showSearchIcon) {
-                TopBarIcon(
-                    icon = Icons.Default.Search,
-                    label = stringResource(R.string.common_search),
-                    isFocused = isSearchFocused
-                )
-            }
+                // Movies icon (hidden when already on Movies browse to avoid nesting)
+                if (showMoviesIcon) {
+                    TopBarIcon(
+                        icon = AppIcons.Movie,
+                        label = stringResource(R.string.browse_movies),
+                        isFocused = isMoviesFocused
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
 
-            Spacer(modifier = Modifier.width(16.dp))
+                // Search icon (optional)
+                if (showSearchIcon) {
+                    TopBarIcon(
+                        icon = Icons.Default.Search,
+                        label = stringResource(R.string.common_search),
+                        isFocused = isSearchFocused
+                    )
+                }
 
-            // Clock component
-            Clock(context)
+                Spacer(modifier = Modifier.width(16.dp))
 
-            Spacer(modifier = Modifier.width(4.dp))
+                // Clock component
+                Clock(context)
 
-            // Profile avatar (to enter profile selection) - right of the clock
-            Box(contentAlignment = Alignment.Center) {
-                ProfileAvatar(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .then(
-                            if (isAvatarFocused) {
-                                Modifier.border(2.dp, Color.White, CircleShape)
-                            } else {
-                                Modifier
-                            }
-                        ),
-                    initials = avatarInitials,
-                    backgroundColor = if (isAvatarFocused) avatarColor else avatarColor.copy(alpha = 0.85f),
-                    remoteAvatarUrl = remoteAvatarUrl,
-                    fontSize = MaterialTheme.typography.bodyMedium.fontSize
-                )
-                FocusLabel(
-                    text = stringResource(R.string.topBar_profiles),
-                    visible = isAvatarFocused,
-                    // The avatar sits at the screen edge, so keep a long label from running off it
-                    alignment = Alignment.TopEnd
-                )
+                Spacer(modifier = Modifier.width(4.dp))
+
+                // Profile avatar (to enter profile selection) - right of the clock
+                Box(contentAlignment = Alignment.Center) {
+                    ProfileAvatar(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .then(
+                                if (isAvatarFocused) {
+                                    Modifier.border(2.dp, Color.White, CircleShape)
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        initials = avatarInitials,
+                        backgroundColor = if (isAvatarFocused) avatarColor else avatarColor.copy(alpha = 0.85f),
+                        remoteAvatarUrl = remoteAvatarUrl,
+                        fontSize = MaterialTheme.typography.bodyMedium.fontSize
+                    )
+                    FocusLabel(
+                        text = stringResource(R.string.topBar_profiles),
+                        visible = isAvatarFocused,
+                        // The avatar sits at the screen edge, so keep a long label from running off it
+                        alignment = Alignment.TopEnd
+                    )
+                }
             }
         }
+
+        // Only shown when in top bar and not refreshing
+        RefreshHint(
+            visible = showRefreshHint && isInTopBar && !isRefreshRowVisible,
+            modifier = Modifier.align(Alignment.TopEnd)
+        )
     }
 }
 
@@ -221,31 +221,25 @@ internal fun BoxScope.FocusLabel(
     }
 }
 
-/**
- * Refresh hint component that shows "Press Up to Refresh" message.
- */
+/** "Press UP to refresh", below the icons' labels and right of the home header text. */
 @Composable
 private fun RefreshHint(visible: Boolean, modifier: Modifier = Modifier) {
-    Box(modifier = modifier) {
-        AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn(),
-            exit = fadeOut()
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(60.dp)
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(id = R.string.mainScreen_pressUpToRefresh),
-                    color = Color.White.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = modifier
+    ) {
+        Text(
+            text = stringResource(id = R.string.mainScreen_pressUpToRefresh),
+            color = Color.White,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .padding(top = 92.dp, end = 16.dp)
+                .widthIn(max = 350.dp)
+                .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(14.dp))
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+        )
     }
 }
