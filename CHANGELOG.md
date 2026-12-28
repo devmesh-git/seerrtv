@@ -42,6 +42,16 @@
 
 - **Verified** – On a Google TV emulator: adding the same test user twice keeps one profile, also after backing out of setup in between, and a user with the same ID on another server gets a separate one.
 
+### Home screen after switching to a profile on another server
+
+- **Symptom** – After switching between profiles on two different servers, the home screen could keep showing the previous profile's rows, including its watchlist.
+
+- **Cause** – SeerrTV refreshed the rows only when the user's ID changed. IDs repeat between servers: the first admin is ID 1 on each of them.
+
+- **Fix** – The server now counts too, so switching servers always reloads the home screen.
+
+- **Verified** – On a Google TV emulator: switching between user 1 on one server and user 1 on another replaced every row with the new server's titles.
+
 ### Security: Plex sign-in details were written to the device log
 
 - **Symptom** – Signing in with Plex wrote Plex's replies, including the account token, to the Android system log. Other apps cannot normally read that log, but a computer connected for debugging can, and it can be included in a bug report.

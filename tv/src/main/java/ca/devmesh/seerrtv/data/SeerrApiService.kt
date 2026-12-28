@@ -496,21 +496,13 @@ class SeerrApiService @Inject constructor(
 
     internal var serverType: ServerType = ServerType.UNKNOWN
 
-    /**
-     * Bumped every time [updateConfig] switches to a different Seerr connection — another server,
-     * another profile, or new credentials.
-     *
-     * Consumers that cache per-user results (discover rows, sliders, category cards) compare this
-     * against the generation their cache was filled under, so a profile switch cannot serve one
-     * account's results to another. That matters because results are filtered per user before they
-     * are cached: blocklisted titles are dropped for a user who may not see them, and a switch to
-     * an account that may see them would otherwise keep showing the filtered list until the 5
-     * minute cache expired or the user manually refreshed.
-     */
-    internal val _authenticatedUserId = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
+    /** Who is signed in, and where. User ids repeat between servers: the first admin is always 1. */
+    data class AuthenticatedUser(val apiUrl: String, val userId: Int)
+
+    internal val _authenticatedUser = kotlinx.coroutines.flow.MutableStateFlow<AuthenticatedUser?>(null)
 
     /**
-     * The Seerr user id the current session is authenticated as, or null while unauthenticated.
+     * The server and user the current session is authenticated as, or null while unauthenticated.
      *
      * Consumers that cache per-user results (discover rows, sliders, category cards) key their
      * caches on this, because results are filtered per user *before* being cached: blocklisted
@@ -518,7 +510,7 @@ class SeerrApiService @Inject constructor(
      * has answered, so a consumer reacting to it can safely refetch — reacting to the config
      * change instead would refetch against a session that has not logged in yet.
      */
-    val authenticatedUserId: kotlinx.coroutines.flow.StateFlow<Int?> = _authenticatedUserId
+    val authenticatedUser: kotlinx.coroutines.flow.StateFlow<AuthenticatedUser?> = _authenticatedUser
 
     @Serializable
     data class JellyfinTestRequest(
@@ -1344,7 +1336,7 @@ class SeerrApiService @Inject constructor(
         apiKeyXsrfToken = null
 
         if (!sameConnection) {
-            _authenticatedUserId.value = null
+            _authenticatedUser.value = null
             currentAuthToken = null
             currentUserInfoState = null
             // Page cursors belong to the previous account's (already filtered) result set.

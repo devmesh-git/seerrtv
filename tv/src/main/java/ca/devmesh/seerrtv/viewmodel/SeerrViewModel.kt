@@ -215,8 +215,8 @@ class SeerrViewModel @Inject constructor(
     internal val _watchlistMembership = MutableStateFlow<Set<String>>(emptySet())
     val watchlistMembership: StateFlow<Set<String>> = _watchlistMembership.asStateFlow()
 
-    /** The Seerr user these caches were filled for, or null before the first authentication. */
-    private var cachesFilledForUserId: Int? = null
+    /** The server and user these caches were filled for, or null before the first authentication. */
+    private var cachesFilledFor: SeerrApiService.AuthenticatedUser? = null
 
     /**
      * Drops every per-user cache the moment the API service reports a different connection — a
@@ -236,13 +236,13 @@ class SeerrViewModel @Inject constructor(
      */
     init {
         viewModelScope.launch {
-            apiService.authenticatedUserId.filterNotNull().collect { userId ->
-                val previousUserId = cachesFilledForUserId
-                if (previousUserId == userId) return@collect
-                cachesFilledForUserId = userId
-                if (previousUserId == null) return@collect
+            apiService.authenticatedUser.filterNotNull().collect { user ->
+                val previousUser = cachesFilledFor
+                if (previousUser == user) return@collect
+                cachesFilledFor = user
+                if (previousUser == null) return@collect
 
-                Log.d("SeerrTV", "Signed in as a different user; discarding cached rows, sliders and category cards")
+                Log.d("SeerrTV", "Signed in as a different user or server; discarding cached rows, sliders and category cards")
                 discardCachesForNewConnection()
                 // `loadAllCategories` is a no-op once `initialLoadDone` is set, and `MainScreen`
                 // only calls it while `isInitialLoad` is true — both have to be reopened or the

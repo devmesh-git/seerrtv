@@ -158,7 +158,7 @@ internal fun SeerrApiService.persistAuthenticatedUser(user: ca.devmesh.seerrtv.m
     )
     // Published last: consumers keyed on this refetch per-user-filtered data, so it must only
     // change once the session is fully authenticated as this user.
-    _authenticatedUserId.value = user.id
+    _authenticatedUser.value = SeerrApiService.AuthenticatedUser(apiUrl, user.id)
 }
 
 /**
