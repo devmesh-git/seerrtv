@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.sp
 import ca.devmesh.seerrtv.BuildConfig
 import ca.devmesh.seerrtv.R
 import ca.devmesh.seerrtv.model.Media
+import ca.devmesh.seerrtv.ui.components.StatusLabel
+import ca.devmesh.seerrtv.ui.components.effectiveStatus
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -218,16 +220,19 @@ fun MediaDetailsArea(media: Media?, genreNames: Map<Int, String>, forceUpdate: I
                         overflow = TextOverflow.Ellipsis,
                         onTextLayout = { titleLines = it.lineCount }
                     )
-                    if (facts.isNotEmpty()) {
-                        Text(
-                            text = facts,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            color = HeaderSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 1.dp)
-                        )
+                    val status = media?.mediaInfo?.takeIf { it.effectiveStatus() != 0 }
+                    Row(modifier = Modifier.padding(top = 1.dp)) {
+                        if (status != null) StatusLabel(status, fontSize = 14.sp, lineHeight = 20.sp)
+                        if (facts.isNotEmpty()) {
+                            Text(
+                                text = if (status != null) "  |  $facts" else facts,
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                color = HeaderSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     Text(
                         text = media?.overview ?: "",

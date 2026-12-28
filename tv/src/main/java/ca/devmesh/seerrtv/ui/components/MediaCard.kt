@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -648,36 +649,58 @@ fun LetterAvatar(
     }
 }
 
+/**
+ * The one status a title shows for its regular and 4K versions together, or 0 for none.
+ * Priority: Deleted (7) > Blocklisted (6) > Available (5) > Partially Available (4) > Pending (2) > Requested (3)
+ */
+internal fun MediaInfo.effectiveStatus(): Int =
+    listOf(7, 6, 5, 4, 2, 3).firstOrNull { status == it || status4k == it } ?: 0
+
+private class StatusLook(
+    val glyph: Path?,
+    val fill: Color,
+    val light: Color,
+    val labelRes: Int,
+    /** The glyph where there is no disc behind it. */
+    val bareGlyph: Path? = glyph
+)
+
+private fun statusLook(status: Int): StatusLook? = when (status) {
+    2 -> StatusLook(BellGlyph, Color(0xFFB77905), Color(0xFFFACC15), R.string.requestStatus_pending)
+    3 -> StatusLook(ClockGlyph, Color(0xFF6366F1), Color(0xFFA5B4FC), R.string.common_requested, RoundClockGlyph)
+    4 -> StatusLook(DashGlyph, Color(0xFF16A34A), Color(0xFF4ADE80), R.string.requestStatus_partiallyAvailable)
+    5 -> StatusLook(CheckGlyph, Color(0xFF16A34A), Color(0xFF4ADE80), R.string.requestStatus_available)
+    // No glyph: drawn with the eye-slash icon
+    6 -> StatusLook(null, Color(0xFFEF4444), Color(0xFFFCA5A5), R.string.requestStatus_blacklisted)
+    7 -> StatusLook(TrashGlyph, Color(0xFFDC2626), Color(0xFFFCA5A5), R.string.requestStatus_deleted)
+    else -> null
+}
+
 @Composable
 private fun StatusIcon(mediaInfo: MediaInfo, modifier: Modifier = Modifier) {
-    // Check both regular and 4K statuses to determine the appropriate icon
-    val regularStatus = mediaInfo.status
-    val fourKStatus = mediaInfo.status4k
-    
-    // Determine the highest priority status between regular and 4K
-    // Priority: Deleted (7) > Blocklisted (6) > Available (5) > Partially Available (4) > Pending (2,3) > Not Requested (0,1)
-    val effectiveStatus = when {
-        regularStatus == 7 || fourKStatus == 7 -> 7 // Deleted
-        regularStatus == 6 || fourKStatus == 6 -> 6 // Blocklisted
-        regularStatus == 5 || fourKStatus == 5 -> 5 // Available
-        regularStatus == 4 || fourKStatus == 4 -> 4 // Partially Available
-        regularStatus in listOf(2, 3) || fourKStatus in listOf(2, 3) -> {
-            // Return the actual pending status (2 or 3) instead of always 3
-            when {
-                regularStatus == 2 || fourKStatus == 2 -> 2 // Pending Approval (Jellyseerr)
-                else -> 3 // Pending
-            }
+    val look = statusLook(mediaInfo.effectiveStatus()) ?: return
+    if (look.glyph == null) CustomBlockedIcon(modifier)
+    else StatusDisc(look.glyph, look.fill, look.light, look.labelRes, modifier)
+}
+
+/** The poster's status icon and its name, for the home header. Shows nothing for a title without a status. */
+@Composable
+internal fun StatusLabel(mediaInfo: MediaInfo, fontSize: TextUnit, lineHeight: TextUnit) {
+    val look = statusLook(mediaInfo.effectiveStatus()) ?: return
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (look.bareGlyph == null) {
+            Icon(AppIcons.VisibilityOff, contentDescription = null, tint = look.light, modifier = Modifier.size(14.dp))
+        } else {
+            Canvas(Modifier.size(14.dp)) { drawGlyph(look.bareGlyph, look.light, size.minDimension) }
         }
-        else -> 0 // Not requested
-    }
-    
-    when (effectiveStatus) {
-        2 -> StatusDisc(BellGlyph, Color(0xFFB77905), Color(0xFFFACC15), R.string.requestStatus_pending, modifier)
-        3 -> StatusDisc(ClockGlyph, Color(0xFF6366F1), Color(0xFFA5B4FC), R.string.common_requested, modifier)
-        4 -> StatusDisc(DashGlyph, Color(0xFF16A34A), Color(0xFF4ADE80), R.string.requestStatus_partiallyAvailable, modifier)
-        5 -> StatusDisc(CheckGlyph, Color(0xFF16A34A), Color(0xFF4ADE80), R.string.requestStatus_available, modifier)
-        6 -> CustomBlockedIcon(modifier)
-        7 -> StatusDisc(TrashGlyph, Color(0xFFDC2626), Color(0xFFFCA5A5), R.string.requestStatus_deleted, modifier)
+        Text(
+            text = stringResource(look.labelRes),
+            fontSize = fontSize,
+            lineHeight = lineHeight,
+            color = look.light,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 4.dp)
+        )
     }
 }
 
@@ -687,6 +710,7 @@ private val CheckGlyph = glyph("M5 12.5l4.5 4.5L19 7.5")
 private val DashGlyph = glyph("M5 12h14")
 private val BellGlyph = glyph("M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15z M10.5 21.5h3")
 private val ClockGlyph = glyph("M12 5v7.5l4.5 3")
+private val RoundClockGlyph = glyph("M2.5 12a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0-19 0 M12 7v5.5l3.5 2")
 private val TrashGlyph = glyph("M4.5 7h15 M9 7V4h6v3 M7 7l1 13h8l1-13")
 
 @Composable
@@ -696,15 +720,15 @@ private fun StatusDisc(glyph: Path, fill: Color, outline: Color, labelRes: Int, 
         val ring = 1.5.dp.toPx()
         drawCircle(fill)
         drawCircle(outline, radius = (size.minDimension - ring) / 2, style = Stroke(ring))
-        val unit = size.minDimension * 0.62f / 24f
-        translate((size.width - 24 * unit) / 2, (size.height - 24 * unit) / 2) {
-            scale(unit, unit, pivot = Offset.Zero) {
-                drawPath(
-                    glyph,
-                    Color.White,
-                    style = Stroke(width = 3f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                )
-            }
+        drawGlyph(glyph, Color.White, size.minDimension * 0.62f)
+    }
+}
+
+private fun DrawScope.drawGlyph(glyph: Path, color: Color, glyphSize: Float) {
+    val unit = glyphSize / 24f
+    translate((size.width - glyphSize) / 2, (size.height - glyphSize) / 2) {
+        scale(unit, unit, pivot = Offset.Zero) {
+            drawPath(glyph, color, style = Stroke(width = 3f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }
