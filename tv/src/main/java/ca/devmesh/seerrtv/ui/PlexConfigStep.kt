@@ -75,7 +75,7 @@ fun PlexConfigStep(
                 }
                 localPlexPin = setupResponse.code
                 val plexPinId = setupResponse.id
-                Log.d("ConfigScreen", "Received Plex PIN: $localPlexPin")
+                Log.d("ConfigScreen", "Received Plex PIN")
 
                 if (!isActive) {
                     Log.d("ConfigScreen", "Setup cancelled, stopping before polling")

@@ -11,6 +11,8 @@ import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.jsonPrimitive
 
 // Plex PIN sign-in flow (plex.tv), used by the config screen before a Plex login.
+// Never log or surface what Plex sends back: it holds the account token, and the PIN id with the
+// client id is enough to fetch it. Parse exceptions quote the reply, so those stay out too.
 
 suspend fun SeerrApiService.requestPlexPin(clientId: String): ApiResult<PlexPinResponse> {
     val headers = mapOf(
@@ -24,10 +26,8 @@ suspend fun SeerrApiService.requestPlexPin(clientId: String): ApiResult<PlexPinR
 
     val requestBody = null
 
-    Log.d("SeerrApiService", "Requesting Plex PIN with:")
-    Log.d("SeerrApiService", "Headers: $headers")
-    Log.d("SeerrApiService", "Body: $requestBody")
-    
+    Log.d("SeerrApiService", "Requesting Plex PIN")
+
     return when (val response = executeApiCall<HttpResponse>(
         endpoint = "https://plex.tv/api/v2/pins",
         method = HttpMethod.Post,
@@ -39,7 +39,6 @@ suspend fun SeerrApiService.requestPlexPin(clientId: String): ApiResult<PlexPinR
             try {
                 val contentType = response.data.headers["Content-Type"] ?: response.data.headers["content-type"]
                 val responseText = response.data.bodyAsText()
-                Log.d("SeerrApiService", "Received Plex PIN response: $responseText")
                 Log.d("SeerrApiService", "Content-Type: $contentType")
 
                 // Parse JSON response
@@ -56,21 +55,17 @@ suspend fun SeerrApiService.requestPlexPin(clientId: String): ApiResult<PlexPinR
                     pinResponse.code.isNotBlank() && 
                     pinResponse.expiresAt.isNotBlank() && 
                     pinResponse.clientIdentifier.isNotBlank()) {
-                    Log.d("SeerrApiService", "Successfully parsed Plex PIN response: $pinResponse")
+                    Log.d("SeerrApiService", "Received Plex PIN")
                     ApiResult.Success(pinResponse)
                 } else {
-                    val error = "Failed to parse Plex PIN response. Missing required fields." +
-                            "\nID: ${pinResponse.id}" +
-                            "\nCode: ${pinResponse.code}" +
-                            "\nExpires At: ${pinResponse.expiresAt}" +
-                            "\nClient Identifier: ${pinResponse.clientIdentifier}"
+                    val error = "Failed to parse Plex PIN response. Missing required fields."
                     Log.e("SeerrApiService", error)
                     ApiResult.Error(Exception(error))
                 }
             } catch (e: Exception) {
-                Log.e("SeerrApiService", "Error parsing Plex PIN response", e)
-                Log.e("SeerrApiService", "Raw response: ${response.data.bodyAsText()}")
-                ApiResult.Error(e)
+                val error = "Error parsing Plex PIN response: ${e.javaClass.simpleName}"
+                Log.e("SeerrApiService", error)
+                ApiResult.Error(Exception(error))
             }
         }
         is ApiResult.Error -> {
@@ -91,9 +86,8 @@ suspend fun SeerrApiService.checkPlexPinAuth(pinId: String, clientId: String): A
         "X-Plex-Platform-Version" to "15"
     )
     
-    Log.d("SeerrApiService", "Checking Plex PIN auth status for PIN $pinId with:")
-    Log.d("SeerrApiService", "Headers: $headers")
-    
+    Log.d("SeerrApiService", "Checking Plex PIN auth status")
+
     return when (val response = executeApiCall<HttpResponse>(
         endpoint = "https://plex.tv/api/v2/pins/$pinId",
         method = HttpMethod.Get,
@@ -103,8 +97,6 @@ suspend fun SeerrApiService.checkPlexPinAuth(pinId: String, clientId: String): A
         is ApiResult.Success -> {
             try {
                 val responseText = response.data.bodyAsText()
-                Log.d("SeerrApiService", "Received Plex auth check response: $responseText")
-
                 // Parse JSON response
                 val jsonResponse = json.decodeFromString<Map<String, JsonElement>>(responseText)
                 
@@ -121,10 +113,7 @@ suspend fun SeerrApiService.checkPlexPinAuth(pinId: String, clientId: String): A
 
                 // Validate required fields
                 if (id.isNullOrBlank() || code.isNullOrBlank() || clientId.isNullOrBlank()) {
-                    val error = "Failed to parse Plex auth response. Missing required fields." +
-                            "\nID: $id" +
-                            "\nCode: $code" +
-                            "\nClient Identifier: $clientId"
+                    val error = "Failed to parse Plex auth response. Missing required fields."
                     Log.e("SeerrApiService", error)
                     return ApiResult.Error(Exception(error))
                 }
@@ -137,9 +126,9 @@ suspend fun SeerrApiService.checkPlexPinAuth(pinId: String, clientId: String): A
                     clientIdentifier = clientId
                 ))
             } catch (e: Exception) {
-                Log.e("SeerrApiService", "Error parsing Plex auth response", e)
-                Log.e("SeerrApiService", "Raw response: ${response.data.bodyAsText()}")
-                ApiResult.Error(e)
+                val error = "Error parsing Plex auth response: ${e.javaClass.simpleName}"
+                Log.e("SeerrApiService", error)
+                ApiResult.Error(Exception(error))
             }
         }
         is ApiResult.Error -> {

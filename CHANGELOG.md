@@ -32,6 +32,14 @@
 
 - **Verified** – On the same emulator, signing in as a local user to a test server that enforces CSRF tokens. Automated tests cover the setting on, the setting off and a wrong password.
 
+### Security: Plex sign-in details were written to the device log
+
+- **Symptom** – Signing in with Plex wrote Plex's replies, including the account token, to the Android system log. Other apps cannot normally read that log, but a computer connected for debugging can, and it can be included in a bug report.
+
+- **Fix** – SeerrTV no longer logs the replies, the PIN code or its Plex client ID, and leaves them out of error messages.
+
+- **Verified** – On a Google TV emulator against Seerr 3.5.2: a complete Plex sign-in leaves no token, PIN code or client ID in the log.
+
 ## 0.36.3
 
 ### Fixed: The 4K Request button made an HD request
