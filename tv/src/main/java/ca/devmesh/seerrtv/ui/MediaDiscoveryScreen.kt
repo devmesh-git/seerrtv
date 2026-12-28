@@ -39,6 +39,7 @@ import ca.devmesh.seerrtv.navigation.LocalNavController
 import ca.devmesh.seerrtv.navigation.NavigationManager
 import ca.devmesh.seerrtv.navigation.rememberNavigationManager
 import ca.devmesh.seerrtv.R
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
 import ca.devmesh.seerrtv.ui.components.SCREEN_TOP_MARGIN
 import ca.devmesh.seerrtv.ui.components.AuthenticationErrorHandler
 import ca.devmesh.seerrtv.ui.components.CustomSearchBar
@@ -631,19 +632,16 @@ fun MediaDiscoveryScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(
-                    top = SCREEN_TOP_MARGIN + 52.dp, // Just below the top bar
-                    start = 16.dp,
-                    end = 16.dp,
-                    bottom = 16.dp
-                )
+                .padding(top = SCREEN_TOP_MARGIN + 52.dp) // Just below the top bar
                 .focusRequester(controllerFocusRequester)
                 .focusable()
         ) {
             // Only show search bar when discovery type is SEARCH
             if (discoveryType == DiscoveryType.SEARCH) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = SCREEN_MARGIN),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -742,6 +740,7 @@ fun MediaDiscoveryScreen(
                 ) {
                     Box(
                         modifier = Modifier
+                            .padding(horizontal = SCREEN_MARGIN)
                             .fillMaxWidth()
                             .height(120.dp)
                             .clip(RoundedCornerShape(12.dp))
@@ -1317,7 +1316,7 @@ fun CategoryBackdrop(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+                .padding(horizontal = SCREEN_MARGIN, vertical = 4.dp),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.Start
         ) {

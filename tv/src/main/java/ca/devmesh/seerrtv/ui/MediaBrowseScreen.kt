@@ -35,6 +35,7 @@ import ca.devmesh.seerrtv.navigation.rememberNavigationManager
 import ca.devmesh.seerrtv.navigation.LocalNavController
 import ca.devmesh.seerrtv.ui.components.AuthenticationErrorHandler
 import ca.devmesh.seerrtv.ui.components.DiscoveryGrid
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
 import ca.devmesh.seerrtv.ui.components.MainTopBar
 import ca.devmesh.seerrtv.ui.components.ActionButton
 import ca.devmesh.seerrtv.ui.components.CustomSearchBar
@@ -739,14 +740,14 @@ fun MediaBrowseScreen(
                 color = Color.White,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(16.dp)
+                modifier = Modifier.padding(horizontal = SCREEN_MARGIN, vertical = 16.dp)
             )
 
             // Search bar with action buttons in same row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = SCREEN_MARGIN, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

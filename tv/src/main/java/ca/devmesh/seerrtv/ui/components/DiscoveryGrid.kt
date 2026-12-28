@@ -81,13 +81,14 @@ fun DiscoveryGrid(
         LazyVerticalGrid(
             columns = GridCells.Fixed(numberOfColumns),
             state = gridState,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            // Leaves room for six 120dp posters exactly between the screen margins
+            horizontalArrangement = Arrangement.spacedBy(18.8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(
-                start = 0.dp,
+                start = SCREEN_MARGIN - POSTER_INSET,
                 top = 16.dp,
-                end = 0.dp,
-                bottom = 0.dp
+                end = SCREEN_MARGIN - POSTER_INSET,
+                bottom = SCREEN_TOP_MARGIN
             ),
             modifier = Modifier.fillMaxHeight()
         ) {
