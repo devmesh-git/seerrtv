@@ -10,7 +10,6 @@ import ca.devmesh.seerrtv.data.SeerrApiService.ServerType
 import ca.devmesh.seerrtv.model.MediaServerType
 import ca.devmesh.seerrtv.util.SharedPreferencesUtil
 import io.ktor.client.request.header
-import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpMethod
 import io.ktor.http.takeFrom
@@ -182,14 +181,7 @@ private suspend fun SeerrApiService.determineServerTypeFromEndpoints(): ServerTy
     try {
         // Try to call the Jellyfin auth endpoint which only exists in Jellyseerr
         val testRequest = JellyfinTestRequest()
-        val response = client.request {
-            url {
-                takeFrom("$apiUrl/auth/jellyfin")
-            }
-            method = HttpMethod.Post
-            headers.append("Content-Type", "application/json")
-            setBody(json.encodeToString(testRequest))
-        }
+        val response = client.postSignIn(apiUrl, "auth/jellyfin", json.encodeToString(testRequest))
         
         // If we get here and the response is not 404, it's Jellyseerr
         Log.d("SeerrApiService", "Jellyfin endpoint response: ${response.status.value}")

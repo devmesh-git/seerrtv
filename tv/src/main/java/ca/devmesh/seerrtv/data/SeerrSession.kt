@@ -14,10 +14,15 @@ import ca.devmesh.seerrtv.data.SeerrApiService.UserInfo
 import ca.devmesh.seerrtv.model.AuthType
 import ca.devmesh.seerrtv.util.DiagnosticsLog
 import ca.devmesh.seerrtv.util.SharedPreferencesUtil
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.request
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.takeFrom
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
@@ -175,6 +180,36 @@ internal fun SeerrApiService.isAuthenticationError(statusCode: Int, errorBody: S
     return statusCode == 401 || statusCode == 403
 }
 
+/**
+ * POSTs to a sign-in endpoint. With CSRF protection on, the server rejects a POST that carries no
+ * token, and a new session has none yet: a GET hands one out, then the POST is sent again with it.
+ */
+internal suspend fun HttpClient.postSignIn(apiUrl: String, endpoint: String, body: String): HttpResponse {
+    suspend fun post(csrf: ParsedSeerrCookies?) = request {
+        url { takeFrom("$apiUrl/$endpoint") }
+        method = HttpMethod.Post
+        headers.append("Content-Type", "application/json; charset=utf-8")
+        if (csrf != null) {
+            header("Cookie", "$COOKIE_CSRF=${csrf.csrfCookieValue}")
+            header("X-XSRF-TOKEN", csrf.xsrfToken)
+        }
+        setBody(body)
+    }
+
+    val response = post(csrf = null)
+    if (response.status != HttpStatusCode.Forbidden ||
+        !response.bodyAsText().contains("invalid csrf token", ignoreCase = true)
+    ) return response
+
+    val csrf = parseSeerrCookiesFromSetCookieLines(get(apiUrl).headers.getAll(HttpHeaders.SetCookie))
+    if (csrf.csrfCookieValue == null || csrf.xsrfToken == null) return response
+    return post(csrf)
+}
+
+/** The CSRF cookie [postSignIn] sent. The server only sets it once, so the response omits it. */
+internal fun HttpResponse.sentCsrfCookie(): String? =
+    request.headers["Cookie"]?.substringAfter("$COOKIE_CSRF=", "")?.ifEmpty { null }
+
 internal suspend fun SeerrApiService.login(): ApiResult<Unit> {
     Log.d("SeerrApiService", "🔄 Starting login process...")
     
@@ -186,14 +221,7 @@ internal suspend fun SeerrApiService.login(): ApiResult<Unit> {
                 
                 val authRequest = AuthRequest(config.username, config.password)
                 Log.d("SeerrApiService", "📤 Sending auth request...")
-                val authResponse = client.request {
-                    url {
-                        takeFrom("$apiUrl/auth/local")
-                    }
-                    method = HttpMethod.Post
-                    headers.append("Content-Type", "application/json; charset=utf-8")
-                    setBody(json.encodeToString(authRequest))
-                }
+                val authResponse = client.postSignIn(apiUrl, "auth/local", json.encodeToString(authRequest))
                 Log.d("SeerrApiService", "📥 Auth response received, status: ${authResponse.status}")
                 return handleAuthResponse(authResponse)
             }
@@ -211,14 +239,7 @@ internal suspend fun SeerrApiService.login(): ApiResult<Unit> {
                     email = config.jellyfinEmail
                 )
                 
-                val authResponse = client.request {
-                    url {
-                        takeFrom("$apiUrl/auth/jellyfin")
-                    }
-                    method = HttpMethod.Post
-                    headers.append("Content-Type", "application/json; charset=utf-8")
-                    setBody(json.encodeToString(jellyfinRequest))
-                }
+                val authResponse = client.postSignIn(apiUrl, "auth/jellyfin", json.encodeToString(jellyfinRequest))
 
                 // Check if we got the "Jellyfin hostname already configured" error
                 if (!authResponse.status.isSuccess()) {
@@ -236,14 +257,7 @@ internal suspend fun SeerrApiService.login(): ApiResult<Unit> {
                             password = config.password
                         )
                         
-                        val retryResponse = client.request {
-                            url {
-                                takeFrom("$apiUrl/auth/jellyfin")
-                            }
-                            method = HttpMethod.Post
-                            headers.append("Content-Type", "application/json; charset=utf-8")
-                            setBody(json.encodeToString(loginRequest))
-                        }
+                        val retryResponse = client.postSignIn(apiUrl, "auth/jellyfin", json.encodeToString(loginRequest))
                         
                         return handleAuthResponse(retryResponse)
                     }
@@ -266,14 +280,7 @@ internal suspend fun SeerrApiService.login(): ApiResult<Unit> {
                     password = config.password
                 )
                 
-                val authResponse = client.request {
-                    url {
-                        takeFrom("$apiUrl/auth/jellyfin")
-                    }
-                    method = HttpMethod.Post
-                    headers.append("Content-Type", "application/json; charset=utf-8")
-                    setBody(json.encodeToString(embyRequest))
-                }
+                val authResponse = client.postSignIn(apiUrl, "auth/jellyfin", json.encodeToString(embyRequest))
                 return handleAuthResponse(authResponse)
             }
             AuthType.Plex -> {
@@ -287,14 +294,7 @@ internal suspend fun SeerrApiService.login(): ApiResult<Unit> {
                 }
                 Log.d("SeerrApiService", "Plex auth token present (length: ${config.plexAuthToken.length})")
                 
-                val authResponse = client.request {
-                    url {
-                        takeFrom("$apiUrl/auth/plex")
-                    }
-                    method = HttpMethod.Post
-                    headers.append("Content-Type", "application/json")
-                    setBody(json.encodeToString(mapOf("authToken" to config.plexAuthToken)))
-                }
+                val authResponse = client.postSignIn(apiUrl, "auth/plex", json.encodeToString(mapOf("authToken" to config.plexAuthToken)))
                 return handleAuthResponse(authResponse)
             }
             AuthType.ApiKey -> {
@@ -348,7 +348,7 @@ private suspend fun SeerrApiService.handleAuthResponse(authResponse: HttpRespons
         val expiryTime = Instant.now().plus(30, ChronoUnit.DAYS)
         currentAuthToken = AuthToken(
             connectSid = sid,
-            csrfCookieValue = parsed.csrfCookieValue,
+            csrfCookieValue = parsed.csrfCookieValue ?: authResponse.sentCsrfCookie(),
             xsrfToken = parsed.xsrfToken,
             expiresAt = expiryTime
         )
