@@ -112,7 +112,6 @@ object SharedPreferencesUtil {
     private const val KEY_JELLYFIN_URL_BASE = "jellyfin_url_base"
     private const val KEY_JELLYFIN_EMAIL = "jellyfin_email"
     private const val KEY_CONFIG_VALID = "config_valid"
-    private const val KEY_API_URL = "api_url"
     private const val KEY_FOLDER_SELECTION_ENABLED = "folder_selection_enabled"
     private const val KEY_USE_24_HOUR_CLOCK = "use_24_hour_clock"
     private const val KEY_SERVER_TYPE = "server_type"
@@ -360,7 +359,6 @@ object SharedPreferencesUtil {
             putString(KEY_PLEX_CLIENT_ID, config.plexClientId)
             putString(KEY_PLEX_AUTH_TOKEN, config.plexAuthToken)
             putBoolean(KEY_CONFIG_VALID, isValid)
-            putString(KEY_API_URL, "${config.protocol}://${normalizedHostname}")
             putBoolean(KEY_FOLDER_SELECTION_ENABLED, false)
         }
     }
@@ -736,7 +734,6 @@ object SharedPreferencesUtil {
             remove(KEY_PLEX_CLIENT_ID)
             remove(KEY_PLEX_AUTH_TOKEN)
             putBoolean(KEY_CONFIG_VALID, false)
-            remove(KEY_API_URL)
         }
     }
 
@@ -990,10 +987,8 @@ object SharedPreferencesUtil {
         }
     }
 
-    fun getApiUrl(context: Context): String? {
-        val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return sharedPrefs.getString(KEY_API_URL, null)
-    }
+    fun getApiUrl(context: Context): String? =
+        getConfig(context)?.let { "${it.protocol}://${it.hostname}" }
 
     fun isFolderSelectionEnabled(context: Context): Boolean {
         val activeProfile = getActiveProfile(context)
