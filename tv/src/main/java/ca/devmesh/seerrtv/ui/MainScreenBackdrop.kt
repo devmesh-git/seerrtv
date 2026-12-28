@@ -203,6 +203,8 @@ fun MediaDetailsArea(media: Media?, genreNames: Map<Int, String>, forceUpdate: I
                     val year = media?.let(::headerYear)
                     val facts = media?.let { headerFacts(it, genreNames) }.orEmpty()
                     var titleLines by remember { mutableIntStateOf(1) }
+                    // Stays set once the title has wrapped: the smaller size may fit on one line
+                    var longTitle by remember { mutableStateOf(false) }
                     Text(
                         text = buildAnnotatedString {
                             append(displayTitle)
@@ -212,13 +214,16 @@ fun MediaDetailsArea(media: Media?, genreNames: Map<Int, String>, forceUpdate: I
                                 ) { append(" ($year)") }
                             }
                         },
-                        fontSize = 28.sp,
-                        lineHeight = 34.sp,
+                        fontSize = if (longTitle) 24.sp else 28.sp,
+                        lineHeight = if (longTitle) 29.sp else 34.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        onTextLayout = { titleLines = it.lineCount }
+                        onTextLayout = {
+                            titleLines = it.lineCount
+                            if (it.lineCount > 1) longTitle = true
+                        }
                     )
                     val status = media?.mediaInfo?.takeIf { it.effectiveStatus() != 0 }
                     Row(modifier = Modifier.padding(top = 1.dp)) {
@@ -239,8 +244,8 @@ fun MediaDetailsArea(media: Media?, genreNames: Map<Int, String>, forceUpdate: I
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
                         color = Color(0xFFF3F4F6),
-                        // The header height is fixed, so a second title line costs overview lines
-                        maxLines = if (titleLines > 1) 1 else 3,
+                        // The header height is fixed, so a second title line costs an overview line
+                        maxLines = if (titleLines > 1) 2 else 3,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 4.dp)
                     )
