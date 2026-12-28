@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.36.4
+
+### Fixed: Title details and backdrop did not follow custom sliders
+
+- **Symptom** – On the home screen, moving along a custom slider added in Seerr (for example a streaming service row) left the title, overview and backdrop at the top on the last card of a built-in row. Reported in #27.
+
+- **Root cause** – The details area and backdrop read the selection of the built-in rows, which does not change while a custom slider has focus.
+
+- **Fix** – When a custom slider has focus, both now read the focused card directly. Built-in rows work as before.
+
+- **Verified** – On a TV-sized Android emulator with a test server: title, overview and backdrop follow the focused card on a movie streaming service slider, and when moving between custom and built-in rows.
+
+### Fixed: Back from a title opened in a custom slider went to another row
+
+- **Symptom** – Opening a title from a custom slider and pressing Back put focus on a built-in row instead of the card you opened.
+
+- **Root cause** – The position in a custom slider was forgotten when another screen opened, and returning to the home screen always focused a built-in row.
+
+- **Fix** – The position is now kept, and Back returns to the same card. If that slider is no longer there, focus goes to a built-in row as before.
+
+- **Verified** – On the same emulator: Back returns to the opened card on a custom slider and on a built-in row.
+
+### Fixed: Sign-in failed on servers with CSRF protection on
+
+- **Symptom** – With **Enable CSRF Protection** turned on in the server's network settings, signing in with a local, Plex, Jellyfin or Emby account was rejected.
+
+- **Root cause** – With this setting on, the server accepts a sign-in only if it carries a token the server handed out earlier. SeerrTV sent the sign-in without one.
+
+- **Fix** – When the server rejects a sign-in for this reason, SeerrTV gets a token and sends the sign-in again. Detecting the server type had the same problem and is fixed the same way. Servers with the setting off see no change.
+
+- **Verified** – On the same emulator, signing in as a local user to a test server that enforces CSRF tokens. Automated tests cover the setting on, the setting off and a wrong password.
+
 ## 0.36.3
 
 ### Fixed: The 4K Request button made an HD request

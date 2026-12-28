@@ -5,8 +5,8 @@ import java.util.Properties
 import java.util.zip.ZipFile
 
 // Single source for app version; used in defaultConfig and for direct-release APK naming
-val appVersionName = "0.36.3"
-val appVersionCode = 153
+val appVersionName = "0.36.4"
+val appVersionCode = 154
 
 plugins {
     // https://developer.android.com/jetpack/androidx/releases/hilt
