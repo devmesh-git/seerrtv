@@ -2,6 +2,9 @@ package ca.devmesh.seerrtv.ui
 
 import android.content.Context
 import android.util.Log
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -116,6 +119,7 @@ internal val BackdropScrim = Brush.verticalGradient(
 )
 
 private val HeaderSecondary = Color(0xFFD1D5DB)
+private val HEADER_TEXT_WIDTH = 540.dp
 
 /** Darkens the left side behind the header text; gone before the middle of the artwork. */
 internal val HeaderScrim = Brush.horizontalGradient(
@@ -182,7 +186,7 @@ fun MediaDetailsArea(media: Media?, genreNames: Map<Int, String>, forceUpdate: I
 
         // Create a stable column modifier that doesn't use align
         val columnModifier = remember {
-            Modifier.width(540.dp)
+            Modifier.width(HEADER_TEXT_WIDTH)
         }
 
         Box(modifier = boxModifier) {
@@ -202,28 +206,34 @@ fun MediaDetailsArea(media: Media?, genreNames: Map<Int, String>, forceUpdate: I
                 } else {
                     val year = media?.let(::headerYear)
                     val facts = media?.let { headerFacts(it, genreNames) }.orEmpty()
-                    var titleLines by remember { mutableIntStateOf(1) }
-                    // Stays set once the title has wrapped: the smaller size may fit on one line
-                    var longTitle by remember { mutableStateOf(false) }
-                    Text(
-                        text = buildAnnotatedString {
-                            append(displayTitle)
-                            if (year != null) {
-                                withStyle(
-                                    SpanStyle(HeaderSecondary, fontSize = 18.sp, fontWeight = FontWeight.Normal)
-                                ) { append(" ($year)") }
-                            }
-                        },
-                        fontSize = if (longTitle) 24.sp else 28.sp,
-                        lineHeight = if (longTitle) 29.sp else 34.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        onTextLayout = {
-                            titleLines = it.lineCount
-                            if (it.lineCount > 1) longTitle = true
+                    val measurer = rememberTextMeasurer()
+                    val baseStyle = LocalTextStyle.current.copy(color = Color.White, fontWeight = FontWeight.Bold)
+                    val maxWidth = with(LocalDensity.current) { HEADER_TEXT_WIDTH.roundToPx() }
+                    fun title(size: Int) = buildAnnotatedString {
+                        append(displayTitle)
+                        if (year != null) {
+                            val yearSize = (size * 18 / 28).coerceAtLeast(14).sp
+                            withStyle(
+                                SpanStyle(HeaderSecondary, fontSize = yearSize, fontWeight = FontWeight.Normal)
+                            ) { append(" ($year)") }
                         }
+                    }
+                    // The largest size that keeps the title on one line, or null if none does
+                    val oneLineSize = remember(displayTitle, year, maxWidth, baseStyle, measurer) {
+                        (28 downTo 20 step 2).firstOrNull {
+                            measurer.measure(title(it), baseStyle.copy(fontSize = it.sp), softWrap = false)
+                                .size.width <= maxWidth
+                        }
+                    }
+                    val titleSize = oneLineSize ?: 24
+                    Text(
+                        text = title(titleSize),
+                        style = baseStyle,
+                        fontSize = titleSize.sp,
+                        // The same for every one-line title, so the text below doesn't move
+                        lineHeight = if (oneLineSize != null) 34.sp else 29.sp,
+                        maxLines = if (oneLineSize != null) 1 else 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     val status = media?.mediaInfo?.takeIf { it.effectiveStatus() != 0 }
                     Row(modifier = Modifier.padding(top = 1.dp)) {
@@ -245,7 +255,7 @@ fun MediaDetailsArea(media: Media?, genreNames: Map<Int, String>, forceUpdate: I
                         lineHeight = 20.sp,
                         color = Color(0xFFF3F4F6),
                         // The header height is fixed, so a second title line costs an overview line
-                        maxLines = if (titleLines > 1) 2 else 3,
+                        maxLines = if (oneLineSize != null) 3 else 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 4.dp)
                     )
