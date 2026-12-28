@@ -210,6 +210,11 @@
     <string name="mediaDetails_similarMovies">Vergelijkbare films</string>
     <string name="mediaDetails_similarSeries">Vergelijkbare series</string>
     <string name="mediaDetails_tvSeries">TV Serie</string>
+    <string name="mediaDetails_overview">Overzicht</string>
+    <plurals name="mediaDetails_seasonCount">
+        <item quantity="one">%d seizoen</item>
+        <item quantity="other">%d seizoenen</item>
+    </plurals>
     <string name="mediaDetails_unknownDuration">Onbekend</string>
     <string name="mediaDetails_unknownError">Onbekende fout</string>
     <string name="mediaDetails_unknownTitle">Onbekende Titel</string>

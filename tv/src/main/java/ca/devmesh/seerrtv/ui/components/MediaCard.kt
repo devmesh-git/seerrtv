@@ -20,8 +20,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
@@ -51,6 +57,14 @@ import coil3.compose.AsyncImage
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 
+/** Six posters fit between the home screen's side margins. */
+internal val POSTER_WIDTH = 125.dp
+internal val POSTER_HEIGHT = 173.dp
+/** Space every card keeps around its poster, for the focus ring. */
+internal val POSTER_INSET = 5.dp
+/** A row of cards, with room below for the enlarged focused one. */
+internal val POSTER_ROW_HEIGHT = 198.dp
+
 /**
  * Universal media card component that can display any media type:
  * - Movies and TV shows (standard poster layout)
@@ -73,11 +87,13 @@ fun MediaCard(
     context: Context,
     imageLoader: ImageLoader,
     isSelected: Boolean,
-    cardHeight: Dp = 185.dp,
-    cardWidth: Dp = 134.dp,
+    cardHeight: Dp = POSTER_HEIGHT,
+    cardWidth: Dp = POSTER_WIDTH,
     showLabel: Boolean = false,
     // Off where the screen already shows the full download bar beside the poster.
-    showDownloadProgress: Boolean = true
+    showDownloadProgress: Boolean = true,
+    // Off where the screen already names the type and status beside the poster.
+    showBadges: Boolean = true
 ) {
     // State, not a delegated value: read inside graphicsLayer so the focus animation only
     // redraws the layer each frame instead of recomposing the whole card.
@@ -129,7 +145,8 @@ fun MediaCard(
                             isSelected = isSelected,
                             cardHeight = cardHeight,
                             cardWidth = cardWidth,
-                            showDownloadProgress = showDownloadProgress
+                            showDownloadProgress = showDownloadProgress,
+                            showBadges = showBadges
                         )
                         
                         if (showLabel) {
@@ -159,7 +176,8 @@ fun MediaCard(
                             isSelected = isSelected,
                             cardHeight = cardHeight,
                             cardWidth = cardWidth,
-                            showDownloadProgress = showDownloadProgress
+                            showDownloadProgress = showDownloadProgress,
+                            showBadges = showBadges
                         )
                         
                         if (showLabel) {
@@ -189,7 +207,8 @@ fun MediaCard(
                             isSelected = isSelected,
                             cardHeight = cardHeight,
                             cardWidth = cardWidth,
-                            showDownloadProgress = showDownloadProgress
+                            showDownloadProgress = showDownloadProgress,
+                            showBadges = showBadges
                         )
                         
                         if (showLabel) {
@@ -222,7 +241,8 @@ fun MediaCard(
                     isSelected = isSelected,
                     cardHeight = cardHeight,
                     cardWidth = cardWidth,
-                    showDownloadProgress = showDownloadProgress
+                    showDownloadProgress = showDownloadProgress,
+                    showBadges = showBadges
                 )
                 
                 if (showLabel) {
@@ -267,9 +287,10 @@ private fun PersonCard(
 ) {
     Box(
         modifier = Modifier
-            .padding(5.dp)
+            .padding(POSTER_INSET)
             .height(cardHeight)
             .width(cardWidth)
+            .focusRing(isSelected, cornerRadius = 15.dp)
     ) {
         Surface(
             shape = RoundedCornerShape(15.dp),
@@ -347,25 +368,6 @@ private fun PersonCard(
                 style = MaterialTheme.typography.labelSmall
             )
         }
-        
-        if (isSelected) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .border(2.dp, Color.White, RoundedCornerShape(15.dp))
-            )
-            
-            // Add an additional focus indicator for TV compatibility
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .border(
-                        width = 1.dp,
-                        color = Color.White.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(17.dp)
-                    )
-            )
-        }
     }
 }
 
@@ -383,16 +385,18 @@ private fun StandardMediaCard(
     isSelected: Boolean,
     cardHeight: Dp,
     cardWidth: Dp,
-    showDownloadProgress: Boolean = true
+    showDownloadProgress: Boolean = true,
+    showBadges: Boolean = true
 ) {
     var hasError by remember { mutableStateOf(false) }
     val hasImagePath = !posterPath.isNullOrBlank()
     
     Box(
         modifier = Modifier
-            .padding(5.dp)
+            .padding(POSTER_INSET)
             .height(cardHeight)
             .width(cardWidth)
+            .focusRing(isSelected, cornerRadius = 15.dp)
     ) {
         Surface(
             shape = RoundedCornerShape(15.dp),
@@ -452,35 +456,15 @@ private fun StandardMediaCard(
             }
         }
         
-        // Type badge
-        val typeBadgeColor = when (mediaType) {
-            "movie" -> Color(0xFF2e5ac1).copy(alpha = 0.8f)
-            "tv" -> Color(0xFF9d29bc).copy(alpha = 0.8f)
-            "collection" -> Color(0xFFe07a5f).copy(alpha = 0.8f)
-            else -> Color.Gray.copy(alpha = 0.8f)
-        }
-        
-        val typeBadgeText = when (mediaType) {
-            "movie" -> stringResource(R.string.common_movieLabel)
-            "tv" -> stringResource(R.string.common_seriesLabel)
-            "collection" -> stringResource(R.string.common_collectionLabel)
-            else -> mediaType.uppercase()
-        }
-        
-        Box(
-            modifier = Modifier
-                .padding(8.dp)
-                .background(typeBadgeColor, RoundedCornerShape(10.dp))
-                .padding(horizontal = 4.dp, vertical = 2.dp)
-                .align(Alignment.TopStart)
-        ) {
-            Text(
-                text = typeBadgeText,
-                color = Color.White,
-                style = MaterialTheme.typography.labelSmall
+        if (showBadges) {
+            TypeBadge(
+                mediaType = mediaType,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
             )
         }
-        
+
         // Download progress: the same data the details screen shows, surfaced on the poster so
         // people find it without opening each title. 4K-only downloads get the 4K colour.
         val downloadProgress = if (showDownloadProgress) mediaInfo?.activeDownloadProgress() else null
@@ -494,43 +478,45 @@ private fun StandardMediaCard(
             )
         }
 
-        // Status icon
-        mediaInfo?.let { info ->
-            val iconComposable = getMediaInfoIcon(info)
-            Box(
+        if (showBadges && mediaInfo != null) {
+            StatusIcon(
+                mediaInfo = mediaInfo,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .size(18.dp)
-                    // Alpha applied per draw call: no offscreen buffer for every card's icon
-                    .graphicsLayer {
-                        alpha = 0.8f
-                        compositingStrategy = CompositingStrategy.ModulateAlpha
-                    }
-            ) {
-                iconComposable(Modifier.fillMaxSize())
-            }
-        }
-        
-        if (isSelected) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .border(2.dp, Color.White, RoundedCornerShape(15.dp))
-            )
-            
-            // Add an additional focus indicator for TV compatibility
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .border(
-                        width = 1.dp,
-                        color = Color.White.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(17.dp)
-                    )
+                    .padding(6.dp)
+                    .size(21.dp)
             )
         }
     }
+}
+
+// Colours and pill shape follow Seerr's web cards; collections share the movie blue there too.
+@Composable
+private fun TypeBadge(mediaType: String, modifier: Modifier = Modifier) {
+    val (fill, outline) = when (mediaType) {
+        "movie", "collection" -> Color(0xE62563EB) to Color(0xFF3B82F6)
+        "tv" -> Color(0xE69333EA) to Color(0xFFA855F7)
+        else -> Color(0xE64B5563) to Color(0xFF9CA3AF)
+    }
+    val label = when (mediaType) {
+        "movie" -> stringResource(R.string.common_movieLabel)
+        "tv" -> stringResource(R.string.common_seriesLabel)
+        "collection" -> stringResource(R.string.common_collectionLabel)
+        else -> mediaType.uppercase()
+    }
+    Text(
+        text = label,
+        color = Color.White,
+        fontSize = 10.5.sp,
+        lineHeight = 13.sp,
+        letterSpacing = 0.5.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        modifier = modifier
+            .background(fill, CircleShape)
+            .border(1.dp, outline, CircleShape)
+            .padding(horizontal = 7.dp, vertical = 3.dp)
+    )
 }
 
 @Composable
@@ -581,9 +567,10 @@ private fun EmptyCard(
 ) {
     Box(
         modifier = Modifier
-            .padding(5.dp)
+            .padding(POSTER_INSET)
             .height(cardHeight)
             .width(cardWidth)
+            .focusRing(isSelected, cornerRadius = 15.dp)
     ) {
         Surface(
             shape = RoundedCornerShape(15.dp),
@@ -605,14 +592,6 @@ private fun EmptyCard(
                     modifier = Modifier.padding(8.dp)
                 )
             }
-        }
-        
-        if (isSelected) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .border(2.dp, Color.White, RoundedCornerShape(15.dp))
-            )
         }
     }
 }
@@ -678,37 +657,87 @@ fun LetterAvatar(
     }
 }
 
+/**
+ * The one status a title shows for its regular and 4K versions together, or 0 for none.
+ * Priority: Deleted (7) > Blocklisted (6) > Available (5) > Partially Available (4) > Pending (2) > Requested (3)
+ */
+internal fun MediaInfo.effectiveStatus(): Int =
+    listOf(7, 6, 5, 4, 2, 3).firstOrNull { status == it || status4k == it } ?: 0
+
+private class StatusLook(
+    val glyph: Path?,
+    val fill: Color,
+    val light: Color,
+    val labelRes: Int,
+    /** The glyph where there is no disc behind it. */
+    val bareGlyph: Path? = glyph
+)
+
+private fun statusLook(status: Int): StatusLook? = when (status) {
+    2 -> StatusLook(BellGlyph, Color(0xFFB77905), Color(0xFFFACC15), R.string.requestStatus_pending)
+    3 -> StatusLook(ClockGlyph, Color(0xFF6366F1), Color(0xFFA5B4FC), R.string.common_requested, RoundClockGlyph)
+    4 -> StatusLook(DashGlyph, Color(0xFF16A34A), Color(0xFF4ADE80), R.string.requestStatus_partiallyAvailable)
+    5 -> StatusLook(CheckGlyph, Color(0xFF16A34A), Color(0xFF4ADE80), R.string.requestStatus_available)
+    // No glyph: drawn with the eye-slash icon
+    6 -> StatusLook(null, Color(0xFFEF4444), Color(0xFFFCA5A5), R.string.requestStatus_blacklisted)
+    7 -> StatusLook(TrashGlyph, Color(0xFFDC2626), Color(0xFFFCA5A5), R.string.requestStatus_deleted)
+    else -> null
+}
+
 @Composable
-private fun getMediaInfoIcon(mediaInfo: MediaInfo): @Composable (Modifier) -> Unit {
-    // Check both regular and 4K statuses to determine the appropriate icon
-    val regularStatus = mediaInfo.status
-    val fourKStatus = mediaInfo.status4k
-    
-    // Determine the highest priority status between regular and 4K
-    // Priority: Deleted (7) > Blocklisted (6) > Available (5) > Partially Available (4) > Pending (2,3) > Not Requested (0,1)
-    val effectiveStatus = when {
-        regularStatus == 7 || fourKStatus == 7 -> 7 // Deleted
-        regularStatus == 6 || fourKStatus == 6 -> 6 // Blocklisted
-        regularStatus == 5 || fourKStatus == 5 -> 5 // Available
-        regularStatus == 4 || fourKStatus == 4 -> 4 // Partially Available
-        regularStatus in listOf(2, 3) || fourKStatus in listOf(2, 3) -> {
-            // Return the actual pending status (2 or 3) instead of always 3
-            when {
-                regularStatus == 2 || fourKStatus == 2 -> 2 // Pending Approval (Jellyseerr)
-                else -> 3 // Pending
-            }
+private fun StatusIcon(mediaInfo: MediaInfo, modifier: Modifier = Modifier) {
+    val look = statusLook(mediaInfo.effectiveStatus()) ?: return
+    if (look.glyph == null) CustomBlockedIcon(modifier)
+    else StatusDisc(look.glyph, look.fill, look.light, look.labelRes, modifier)
+}
+
+/** The poster's status icon and its name, for the home header. Shows nothing for a title without a status. */
+@Composable
+internal fun StatusLabel(mediaInfo: MediaInfo, fontSize: TextUnit, lineHeight: TextUnit) {
+    val look = statusLook(mediaInfo.effectiveStatus()) ?: return
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (look.bareGlyph == null) {
+            Icon(AppIcons.VisibilityOff, contentDescription = null, tint = look.light, modifier = Modifier.size(14.dp))
+        } else {
+            Canvas(Modifier.size(14.dp)) { drawGlyph(look.bareGlyph, look.light, size.minDimension) }
         }
-        else -> 0 // Not requested
+        Text(
+            text = stringResource(look.labelRes),
+            fontSize = fontSize,
+            lineHeight = lineHeight,
+            color = look.light,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 4.dp)
+        )
     }
-    
-    return when (effectiveStatus) {
-        2 -> { modifier -> CustomClockIcon(modifier) } // Pending Approval (Jellyseerr)
-        3 -> { modifier -> CustomClockIcon(modifier) } // Pending
-        4 -> { modifier -> CustomDashIcon(modifier) } // Partially Available
-        5 -> { modifier -> CustomCheckmarkIcon(modifier) } // Available
-        6 -> { modifier -> CustomBlockedIcon(modifier) } // Blocklisted
-        7 -> { modifier -> CustomTrashIcon(modifier) } // Deleted
-        else -> { {} }
+}
+
+// Glyphs on a 24x24 grid, drawn as strokes.
+private fun glyph(pathData: String) = PathParser().parsePathString(pathData).toPath()
+private val CheckGlyph = glyph("M5 12.5l4.5 4.5L19 7.5")
+private val DashGlyph = glyph("M5 12h14")
+private val BellGlyph = glyph("M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15z M10.5 21.5h3")
+private val ClockGlyph = glyph("M12 5v7.5l4.5 3")
+private val RoundClockGlyph = glyph("M2.5 12a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0-19 0 M12 7v5.5l3.5 2")
+private val TrashGlyph = glyph("M4.5 7h15 M9 7V4h6v3 M7 7l1 13h8l1-13")
+
+@Composable
+private fun StatusDisc(glyph: Path, fill: Color, outline: Color, labelRes: Int, modifier: Modifier) {
+    val label = stringResource(labelRes)
+    Canvas(modifier = modifier.semantics { contentDescription = label }) {
+        val ring = 1.5.dp.toPx()
+        drawCircle(fill)
+        drawCircle(outline, radius = (size.minDimension - ring) / 2, style = Stroke(ring))
+        drawGlyph(glyph, Color.White, size.minDimension * 0.62f)
+    }
+}
+
+private fun DrawScope.drawGlyph(glyph: Path, color: Color, glyphSize: Float) {
+    val unit = glyphSize / 24f
+    translate((size.width - glyphSize) / 2, (size.height - glyphSize) / 2) {
+        scale(unit, unit, pivot = Offset.Zero) {
+            drawPath(glyph, color, style = Stroke(width = 3f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
     }
 }
 
@@ -735,129 +764,6 @@ internal fun CustomCheckmarkIcon(modifier: Modifier = Modifier) {
             lineTo(center.x + innerRadius * 0.4f, center.y - innerRadius * 0.3f)
         }
         drawPath(checkPath, checkMarkColor, style = Stroke(width = innerRadius * 0.15f))
-    }
-}
-
-@Composable
-internal fun CustomDashIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val outerCircleColor = Color(0xFF4ADE80)
-        val innerFillColor = Color(0xFF50C261)
-        val dashColor = Color.White
-        val outerRadius = size.minDimension / 2
-        val innerRadius = outerRadius * 0.9f
-        val center = Offset(size.width / 2, size.height / 2)
-        // Draw outer circle
-        drawCircle(outerCircleColor, radius = outerRadius, center = center)
-        // Draw innermost fill
-        drawCircle(innerFillColor, radius = innerRadius * 0.9f, center = center)
-        // Draw dashed line
-        val dashLength = innerRadius * 0.75f
-        val dashWidth = size.minDimension * 0.05f
-        val dashStart = Offset(center.x - dashLength / 2, center.y)
-        val dashEnd = Offset(center.x + dashLength / 2, center.y)
-        drawLine(
-            color = dashColor,
-            start = dashStart,
-            end = dashEnd,
-            strokeWidth = dashWidth
-        )
-    }
-}
-
-@Composable
-internal fun CustomClockIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val outerCircleColor = Color(0xFF858BF5)
-        val innerCircleColor = Color(0xFF6A64CC)
-        val innerFillColor = Color(0xFFE1E7FE)
-        val clockHandColor = Color(0xFF6A64CC)
-        
-        val outerRadius = size.minDimension / 2
-        val innerRadius = outerRadius * 0.8f
-        val center = Offset(size.width / 2, size.height / 2)
-        
-        // Draw outer circle
-        drawCircle(outerCircleColor, radius = outerRadius, center = center)
-        
-        // Draw inner circle
-        drawCircle(innerCircleColor, radius = innerRadius, center = center)
-        
-        // Draw innermost fill
-        drawCircle(innerFillColor, radius = innerRadius * 0.9f, center = center)
-        
-        // Draw clock hands
-        val handLength = innerRadius * 0.6f
-        drawLine(
-            color = clockHandColor,
-            start = center,
-            end = Offset(center.x, center.y - handLength),
-            strokeWidth = size.minDimension * 0.05f
-        )
-        drawLine(
-            color = clockHandColor,
-            start = center,
-            end = Offset(center.x + handLength * 0.6f, center.y),
-            strokeWidth = size.minDimension * 0.05f
-        )
-    }
-}
-
-@Composable
-internal fun CustomTrashIcon(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val outerCircleColor = Color(0xFFEF4444)
-        val innerCircleColor = Color(0xFFDC2626)
-        val innerFillColor = Color(0xFFFEF2F2)
-        val trashColor = Color(0xFFDC2626)
-        
-        val outerRadius = size.minDimension / 2
-        val innerRadius = outerRadius * 0.85f
-        val center = Offset(size.width / 2, size.height / 2)
-        
-        // Draw outer circle
-        drawCircle(outerCircleColor, radius = outerRadius, center = center)
-        
-        // Draw inner circle
-        drawCircle(innerCircleColor, radius = innerRadius, center = center)
-        
-        // Draw innermost fill
-        drawCircle(innerFillColor, radius = innerRadius * 0.75f, center = center)
-        
-        // Draw trash can lid
-        val lidWidth = innerRadius * 0.6f
-        val lidHeight = innerRadius * 0.15f
-        val lidTop = center.y - innerRadius * 0.4f
-        
-        val lidPath = Path().apply {
-            moveTo(center.x - lidWidth / 2, lidTop)
-            lineTo(center.x + lidWidth / 2, lidTop)
-            lineTo(center.x + lidWidth / 2, lidTop + lidHeight)
-            lineTo(center.x - lidWidth / 2, lidTop + lidHeight)
-            close()
-        }
-        drawPath(lidPath, trashColor)
-        
-        // Draw trash can body
-        val bodyWidth = innerRadius * 0.5f
-        val bodyHeight = innerRadius * 0.5f
-        val bodyTop = lidTop + lidHeight
-        
-        val bodyPath = Path().apply {
-            moveTo(center.x - bodyWidth / 2, bodyTop)
-            lineTo(center.x + bodyWidth / 2, bodyTop)
-            lineTo(center.x + bodyWidth / 2, bodyTop + bodyHeight)
-            lineTo(center.x - bodyWidth / 2, bodyTop + bodyHeight)
-            close()
-        }
-        drawPath(bodyPath, trashColor, style = Stroke(width = innerRadius * 0.08f))
-        
-        // Draw handle
-        val handlePath = Path().apply {
-            moveTo(center.x - lidWidth / 2 - innerRadius * 0.1f, lidTop + lidHeight / 2)
-            lineTo(center.x - lidWidth / 2, lidTop + lidHeight / 2)
-        }
-        drawPath(handlePath, trashColor, style = Stroke(width = innerRadius * 0.08f))
     }
 }
 

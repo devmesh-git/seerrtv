@@ -1,5 +1,7 @@
 package ca.devmesh.seerrtv.ui
 
+import ca.devmesh.seerrtv.ui.components.POSTER_ROW_HEIGHT
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
 import android.content.Context
 import android.util.Log
 import androidx.compose.foundation.layout.*
@@ -10,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ca.devmesh.seerrtv.BuildConfig
 import ca.devmesh.seerrtv.data.ApiResult
@@ -60,8 +63,9 @@ fun CarouselSection(
         Text(
             text = context.getString(category.titleResId),
             style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.padding(bottom = 8.dp)
+            modifier = Modifier.padding(start = SCREEN_MARGIN, bottom = 15.dp)
         )
 
         if (isCategoryCardType) {
@@ -120,7 +124,7 @@ fun CarouselSection(
             }
         } else {
             // Media handling - now using MediaCarousel instead of MediaRow
-            Box(modifier = Modifier.height(210.dp)) { // Maintain consistent height for media
+            Box(modifier = Modifier.height(POSTER_ROW_HEIGHT)) { // Maintain consistent height for media
                 // Maintain a stable media list to prevent recreation when loading more data
                 val stableMediaList = remember { mutableStateOf(emptyList<Media>()) }
                 // For keeping track of mutable operations, we'll use a separate mutable list

@@ -58,6 +58,8 @@ import ca.devmesh.seerrtv.ui.components.ActionButton
 import ca.devmesh.seerrtv.ui.components.AuthenticationErrorHandler
 import ca.devmesh.seerrtv.ui.components.CustomCheckmarkIcon
 import ca.devmesh.seerrtv.ui.components.RequestStatus
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
+import ca.devmesh.seerrtv.ui.components.SCREEN_TOP_MARGIN
 import ca.devmesh.seerrtv.util.SafeKeyEventHandler
 import ca.devmesh.seerrtv.util.SharedPreferencesUtil
 import ca.devmesh.seerrtv.viewmodel.RequestViewModel
@@ -70,6 +72,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+
+private val REQUEST_MENU_WIDTH = 332.dp
 
 data class ServerOption(val id: Int, val name: String, val type: ServerType, val is4k: Boolean = false)
 enum class ServerType { RADARR, SONARR }
@@ -1303,10 +1307,10 @@ fun RequestModal(
         // Main menu
         Column(
             modifier = Modifier
-                .width(300.dp)
+                .width(REQUEST_MENU_WIDTH)
                 .fillMaxHeight()
                 .background(Color(0xFF121827))
-                .padding(16.dp)
+                .padding(start = SCREEN_MARGIN, end = 16.dp, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
                 .zIndex(1f)
         ) {
             Text(
@@ -1364,7 +1368,7 @@ fun RequestModal(
             visible = controller.selectedOption != null,
             enter = slideInHorizontally(initialOffsetX = { -it }),
             exit = slideOutHorizontally(targetOffsetX = { -it }),
-            modifier = Modifier.offset(x = 300.dp).zIndex(0f)
+            modifier = Modifier.offset(x = REQUEST_MENU_WIDTH).zIndex(0f)
         ) {
             Box(
                 modifier = Modifier
@@ -1377,7 +1381,7 @@ fun RequestModal(
                     )
                     .fillMaxHeight()
                     .background(Color(0xFF1E293B))
-                    .padding(16.dp)
+                    .padding(horizontal = 16.dp, vertical = SCREEN_TOP_MARGIN)
             ) {
                 when (controller.selectedOption) {
                     context.getString(R.string.requestModal_seasonsMenu) -> SeasonsSelection(
@@ -1963,10 +1967,10 @@ fun SeriesLookupSelection(
 ) {
     Column(
         modifier = Modifier
-            .width(400.dp)
+            .width(432.dp)
             .fillMaxHeight()
             .background(Color(0xFF0F1419))
-            .padding(16.dp)
+            .padding(start = SCREEN_MARGIN, end = 16.dp, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
     ) {
 
         // Header section

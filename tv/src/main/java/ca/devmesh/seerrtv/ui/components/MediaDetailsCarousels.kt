@@ -11,6 +11,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import ca.devmesh.seerrtv.R
 import ca.devmesh.seerrtv.model.CastMember
@@ -46,19 +48,21 @@ fun MediaDetailsCarousels(
     onCrewCountUpdate: (Int) -> Unit,
     navigationManager: NavigationManager,
     coroutineScope: CoroutineScope,
-    context: Context
+    context: Context,
+    onSectionPlaced: (Int, LayoutCoordinates) -> Unit
 ) {
     // Cast and Crew Section
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 16.dp, top = 16.dp)
+            .padding(start = SCREEN_MARGIN, top = 16.dp)
     ) {
         // Cast section
         if (hasCast) {
             onCastCountUpdate(media.credits.cast.size)
             Text(
                 text = context.getString(R.string.mediaDetails_cast),
+                modifier = Modifier.onGloballyPositioned { onSectionPlaced(FocusArea.CAST, it) },
                 style = MaterialTheme.typography.headlineMedium,
                 color = Color.White
             )
@@ -77,6 +81,7 @@ fun MediaDetailsCarousels(
         if (hasCrew) {
             Text(
                 text = context.getString(R.string.mediaDetails_crew),
+                modifier = Modifier.onGloballyPositioned { onSectionPlaced(FocusArea.CREW, it) },
                 style = MaterialTheme.typography.headlineMedium,
                 color = Color.White
             )
@@ -102,7 +107,7 @@ fun MediaDetailsCarousels(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 16.dp, top = 16.dp)
+                .padding(top = 16.dp)
         ) {
             Text(
                 text = if (media.mediaType == MediaType.MOVIE) {
@@ -110,6 +115,7 @@ fun MediaDetailsCarousels(
                 } else {
                     context.getString(R.string.mediaDetails_similarSeries)
                 },
+                modifier = Modifier.padding(start = SCREEN_MARGIN),
                 style = MaterialTheme.typography.headlineMedium,
                 color = Color.White
             )

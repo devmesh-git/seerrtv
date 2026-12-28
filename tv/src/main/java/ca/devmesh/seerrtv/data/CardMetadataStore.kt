@@ -26,7 +26,11 @@ data class CardMetadata(
     val originalTitle: String? = null,
     val overview: String = "",
     val posterPath: String? = null,
-    val backdropPath: String? = null
+    val backdropPath: String? = null,
+    val genreIds: List<Int> = emptyList(),
+    val releaseDate: String? = null,
+    val firstAirDate: String? = null,
+    val voteAverage: Double? = null
 )
 
 /**

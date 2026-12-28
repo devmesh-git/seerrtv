@@ -19,17 +19,23 @@ import androidx.compose.ui.graphics.vector.ImageVector
  */
 object AppIcons {
 
-    val Bookmark: ImageVector by lazy {
-        materialIcon(name = "Filled.Bookmark") {
+    val Download: ImageVector by lazy {
+        materialIcon(name = "Filled.Download") {
             materialPath {
-                moveTo(17.0f, 3.0f)
-                horizontalLineTo(7.0f)
-                curveToRelative(-1.1f, 0.0f, -1.99f, 0.9f, -1.99f, 2.0f)
-                lineTo(5.0f, 21.0f)
-                lineToRelative(7.0f, -3.0f)
-                lineToRelative(7.0f, 3.0f)
-                verticalLineTo(5.0f)
-                curveToRelative(0.0f, -1.1f, -0.9f, -2.0f, -2.0f, -2.0f)
+                moveTo(5.0f, 20.0f)
+                horizontalLineToRelative(14.0f)
+                verticalLineToRelative(-2.0f)
+                horizontalLineTo(5.0f)
+                verticalLineTo(20.0f)
+                close()
+                moveTo(19.0f, 9.0f)
+                horizontalLineToRelative(-4.0f)
+                verticalLineTo(3.0f)
+                horizontalLineTo(9.0f)
+                verticalLineToRelative(6.0f)
+                horizontalLineTo(5.0f)
+                lineToRelative(7.0f, 7.0f)
+                lineTo(19.0f, 9.0f)
                 close()
             }
         }

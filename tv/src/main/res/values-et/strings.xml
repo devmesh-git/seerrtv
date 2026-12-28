@@ -216,6 +216,11 @@
     <string name="mediaDetails_similarMovies">Sarnased filmid</string>
     <string name="mediaDetails_similarSeries">Sarnased sarjad</string>
     <string name="mediaDetails_tvSeries">TV-sarjad</string>
+    <string name="mediaDetails_overview">Ülevaade</string>
+    <plurals name="mediaDetails_seasonCount">
+        <item quantity="one">%d hooaeg</item>
+        <item quantity="other">%d hooaega</item>
+    </plurals>
     <string name="mediaDetails_unknownDuration">Tundmatu</string>
     <string name="mediaDetails_unknownError">Tundmatu viga</string>
     <string name="mediaDetails_unknownTitle">Tundmatu pealkiri</string>

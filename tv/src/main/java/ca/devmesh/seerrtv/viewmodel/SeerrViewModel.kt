@@ -81,7 +81,7 @@ class SeerrViewModel @Inject constructor(
     // Card metadata for the Recently Added and Recent Requests rows, kept between launches (see
     // CardMetadataStore). Rows read only the title, artwork and overview from it — request and
     // availability status come from the list itself — so day-old metadata is harmless.
-    internal val cardMetadataStore = CardMetadataStore(File(context.cacheDir, "card-metadata-v1.json"))
+    internal val cardMetadataStore = CardMetadataStore(File(context.cacheDir, "card-metadata-v2.json"))
     internal val cardDetailsInFlight = mutableMapOf<String, Deferred<CardMetadata?>>()
     internal val cardDetailsLock = Mutex()
     internal val cardDetailsPermits = Semaphore(CARD_DETAILS_CONCURRENCY)
@@ -211,6 +211,10 @@ class SeerrViewModel @Inject constructor(
         MutableStateFlow<Map<Int, ApiResult<List<Media>>>>(emptyMap())
     val customSliderData: StateFlow<Map<Int, ApiResult<List<Media>>>> =
         _customSliderData.asStateFlow()
+
+    /** Genre names by TMDB id, in the discovery language. Lists only carry genre ids. */
+    internal val _genreNames = MutableStateFlow<Map<Int, String>>(emptyMap())
+    val genreNames: StateFlow<Map<Int, String>> = _genreNames.asStateFlow()
 
     internal val _watchlistMembership = MutableStateFlow<Set<String>>(emptySet())
     val watchlistMembership: StateFlow<Set<String>> = _watchlistMembership.asStateFlow()

@@ -1617,9 +1617,7 @@ fun SeerrTVApp(
                 isSeriesFocused = topBarFocusState.isSeriesFocused,
                 isSettingsFocused = topBarFocusState.isSettingsFocused,
                 isAvatarFocused = topBarFocusState.isAvatarFocused,
-                showRefreshHint = topBarFocusState.showRefreshHint,
-                isInTopBar = topBarFocusState.isInTopBar,
-                isRefreshRowVisible = topBarFocusState.isRefreshRowVisible,
+                isRefreshStripVisible = topBarFocusState.showRefreshHint || topBarFocusState.isRefreshRowVisible,
                 showSearchIcon = navController.currentDestination?.route?.startsWith("search") != true,
                 modifier = Modifier.align(Alignment.TopCenter)
             )

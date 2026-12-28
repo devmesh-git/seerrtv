@@ -216,6 +216,11 @@
     <string name="mediaDetails_similarMovies">Hasonló filmek</string>
     <string name="mediaDetails_similarSeries">Hasonló sorozatok</string>
     <string name="mediaDetails_tvSeries">Tévésorozat</string>
+    <string name="mediaDetails_overview">Áttekintés</string>
+    <plurals name="mediaDetails_seasonCount">
+        <item quantity="one">%d évad</item>
+        <item quantity="other">%d évad</item>
+    </plurals>
     <string name="mediaDetails_unknownDuration">Ismeretlen</string>
     <string name="mediaDetails_unknownError">Ismeretlen hiba</string>
     <string name="mediaDetails_unknownTitle">Ismeretlen cím</string>

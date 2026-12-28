@@ -64,6 +64,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import android.widget.Toast
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
+import ca.devmesh.seerrtv.ui.components.SCREEN_TOP_MARGIN
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -161,7 +163,7 @@ fun IssueReportModal(
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .width(400.dp)
+                    .width(432.dp)
                     .background(Color(0xFF1F2937))
                     .focusRequester(focusRequester)
                     .focusable()
@@ -222,7 +224,7 @@ fun IssueReportModal(
                     modifier = Modifier
                         .fillMaxHeight()
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(start = SCREEN_MARGIN, end = 16.dp, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
                 ) {
                     val listState = rememberLazyListState()
 

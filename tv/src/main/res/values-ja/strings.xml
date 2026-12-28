@@ -210,6 +210,10 @@
     <string name="mediaDetails_similarMovies">類似映画</string>
     <string name="mediaDetails_similarSeries">類似シリーズ</string>
     <string name="mediaDetails_tvSeries">テレビシリーズ</string>
+    <string name="mediaDetails_overview">概要</string>
+    <plurals name="mediaDetails_seasonCount">
+        <item quantity="other">%dシーズン</item>
+    </plurals>
     <string name="mediaDetails_unknownDuration">不明</string>
     <string name="mediaDetails_unknownError">不明なエラー</string>
     <string name="mediaDetails_unknownTitle">不明なタイトル</string>

@@ -1,5 +1,7 @@
 package ca.devmesh.seerrtv.ui
 
+import ca.devmesh.seerrtv.ui.components.SCREEN_TOP_MARGIN
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -20,10 +22,18 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ca.devmesh.seerrtv.ui.components.detailsButtons
+import ca.devmesh.seerrtv.ui.components.buttonOnNextLine
+import ca.devmesh.seerrtv.ui.components.MediaDetailsTitle
+import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
@@ -58,6 +68,7 @@ import ca.devmesh.seerrtv.ui.components.AuthenticationErrorHandler
 import ca.devmesh.seerrtv.ui.components.MediaCard
 import ca.devmesh.seerrtv.ui.components.MediaDetailsActionButtons
 import ca.devmesh.seerrtv.ui.components.MediaDetailsContentLayout
+import ca.devmesh.seerrtv.ui.components.PinnedDetailsTitle
 import ca.devmesh.seerrtv.ui.components.MediaDetailsCarousels
 import ca.devmesh.seerrtv.ui.components.findTrailerUrl
 import ca.devmesh.seerrtv.ui.components.getActionButtonStates
@@ -101,21 +112,6 @@ data class RequestActionState(
     val request: Request,
     var isVisible: Boolean = true
 )
-
-/**
- * Computes a scroll offset [percent]% of the way through a scrollable range of [maxValue] pixels,
- * clamped to `0..maxValue`. Shared by the auto-scroll branches in the media-details focus effect;
- * integer/Long math avoids Float rounding and overflow.
- */
-private fun scrollTargetPercent(maxValue: Int, percent: Int): Int =
-    (maxValue.toLong() * percent / 100L).toInt().coerceIn(0, maxValue)
-
-/**
- * Highest action-button row index that still sits on screen with the details page scrolled to the
- * top. Focusing one of these keeps the page anchored at the top so the poster, title and overview
- * stay visible; below it the button itself would fall under the fold and the page has to scroll.
- */
-private const val TOP_ANCHORED_BUTTON_ROWS = 2
 
 @Composable
 fun MediaDetails(
@@ -965,71 +961,71 @@ fun MediaDetails(
                     hasTrailer = stateManager.hasTrailer
                 )
 
-                val buttonFocusOrder = buildList {
-                    if (actionButtonStates["play"]?.isVisible == true) {
-                        // Standalone play button
-                        add(FocusArea.PLAY)
-                    }
-                    if (actionButtonStates["request"]?.isVisible == true) {
-                        if (actionButtonStates["request"]?.isSplit == true) {
-                            add(FocusArea.REQUEST_HD)
-                            add(FocusArea.REQUEST_4K)
-                        } else {
-                            add(FocusArea.REQUEST_SINGLE)
+                val mediaIssues = media.mediaInfo?.issues
+                val buttons = detailsButtons(
+                    context = context,
+                    states = actionButtonStates,
+                    has4kCapability = has4kCapability,
+                    showWatchlistButton = showWatchlistButton,
+                    isInWatchlist = isInWatchlist,
+                    showIssueButton = hasAnyIssuePermission &&
+                            stateManager.statusInfo?.let { it.isAvailable || it.isPartiallyAvailable } == true,
+                    canOpenIssues = canViewIssues && !mediaIssues.isNullOrEmpty()
+                )
+                val buttonFocusOrder = buttons.map { it.area }
+
+                // Where things are drawn, for Up/Down between button lines and for auto-scroll.
+                // Plain maps: they are only read from key handlers and effects.
+                val buttonCenters = remember { mutableMapOf<Int, Offset>() }
+                val sections = remember { mutableMapOf<Int, LayoutCoordinates>() }
+                val scrollContent = remember { arrayOfNulls<LayoutCoordinates>(1) }
+                fun sectionTop(area: Int): Int {
+                    val content = scrollContent[0]?.takeIf { it.isAttached } ?: return 0
+                    val section = sections[area]?.takeIf { it.isAttached } ?: return 0
+                    return content.localPositionOf(section, Offset.Zero).y.roundToInt()
+                }
+
+                // The button Up returns to from the content below
+                var lastFocusedButton by rememberSaveable { mutableIntStateOf(FocusArea.NONE) }
+
+                /** Moves to the topmost focusable section below the buttons, if there is one. */
+                fun focusFirstSection() {
+                    when {
+                        stateManager.hasTags -> {
+                            stateManager.selectedTagIndex = 0
+                            stateManager.currentFocusArea = FocusArea.TAGS
                         }
-                    }
-                    if (showWatchlistButton) {
-                        add(FocusArea.WATCHLIST_ACTION)
-                    }
-                    if (actionButtonStates["manage"]?.isVisible == true) {
-                        if (actionButtonStates["manage"]?.isSplit == true) {
-                            add(FocusArea.MANAGE_HD)
-                            add(FocusArea.MANAGE_4K)
-                        } else {
-                            add(FocusArea.MANAGE_SINGLE)
+
+                        stateManager.hasCast -> {
+                            stateManager.selectedCastIndex = 0
+                            stateManager.currentFocusArea = FocusArea.CAST
                         }
-                    }
-                    if (actionButtonStates["trailer"]?.isVisible == true) {
-                        add(FocusArea.TRAILER)
+
+                        stateManager.hasCrew -> {
+                            stateManager.selectedCrewIndex = 0
+                            stateManager.currentFocusArea = FocusArea.CREW
+                        }
+
+                        stateManager.hasSimilarMedia -> {
+                            stateManager.selectedSimilarMediaIndex = 0
+                            stateManager.currentFocusArea = FocusArea.SIMILAR_MEDIA
+                        }
                     }
                 }
 
-                // Group consecutive split buttons so vertical navigation skips the right half
-                val actionGroupStarts = remember(buttonFocusOrder) {
-                    val starts = mutableListOf<Int>()
-                    var i = 0
-                    while (i < buttonFocusOrder.size) {
-                        val id = buttonFocusOrder[i]
-                        if (
-                            i + 1 < buttonFocusOrder.size &&
-                            ((id == FocusArea.REQUEST_HD && buttonFocusOrder[i + 1] == FocusArea.REQUEST_4K) ||
-                                    (id == FocusArea.MANAGE_HD && buttonFocusOrder[i + 1] == FocusArea.MANAGE_4K))
-                        ) {
-                            starts.add(i)
-                            i += 2
-                        } else {
-                            starts.add(i)
-                            i += 1
-                        }
+                fun focusButtonsFromBelow() {
+                    stateManager.currentFocusArea = lastFocusedButton.takeIf { it in buttonFocusOrder }
+                        ?: buttonFocusOrder.lastOrNull() ?: FocusArea.OVERVIEW
+                }
+
+                /** Up from the topmost carousel: the last line of tags, or the buttons. */
+                fun focusAboveCarousels() {
+                    if (stateManager.hasTags) {
+                        stateManager.selectedTagIndex = stateManager.leftmostTags.lastOrNull() ?: 0
+                        stateManager.currentFocusArea = FocusArea.TAGS
+                    } else {
+                        focusButtonsFromBelow()
                     }
-                    starts.toList()
-                }
-
-                fun nextActionGroupFirst(current: Int): Int? {
-                    val idx = buttonFocusOrder.indexOf(current)
-                    if (idx == -1) return actionGroupStarts.firstOrNull()
-                        ?.let { buttonFocusOrder[it] }
-                    val gIndex = actionGroupStarts.indexOfLast { it <= idx }
-                    return actionGroupStarts.getOrNull(gIndex + 1)?.let { buttonFocusOrder[it] }
-                }
-
-                fun prevActionGroupFirst(current: Int): Int? {
-                    val idx = buttonFocusOrder.indexOf(current)
-                    if (idx == -1) return actionGroupStarts.lastOrNull()
-                        ?.let { buttonFocusOrder[it] }
-                    val gIndex = actionGroupStarts.indexOfLast { it <= idx }
-                    return if (gIndex > 0) actionGroupStarts.getOrNull(gIndex - 1)
-                        ?.let { buttonFocusOrder[it] } else null
                 }
 
                 // Note: returnState.isPending restoration is now handled by initialFocusRestored mechanism above
@@ -1261,23 +1257,14 @@ fun MediaDetails(
                                 appFocusManager.setFocus(AppFocusState.TopBar(TopBarFocus.Search))
                             }
 
-                            FocusArea.PLAY,
-                            FocusArea.REQUEST_HD, FocusArea.REQUEST_4K, FocusArea.REQUEST_SINGLE,
-                            FocusArea.MANAGE_HD, FocusArea.MANAGE_4K, FocusArea.MANAGE_SINGLE,
-                            FocusArea.WATCHLIST_ACTION,
-                            FocusArea.TRAILER -> {
-                                // Up should move to the first half (left) of the previous action group
-                                val target = prevActionGroupFirst(stateManager.currentFocusArea)
-                                if (target != null) {
-                                    stateManager.currentFocusArea = target
+                            in FocusArea.ACTION_BUTTONS -> {
+                                val above = buttonOnNextLine(
+                                    stateManager.currentFocusArea, buttonFocusOrder, buttonCenters, down = false
+                                )
+                                if (above != null) {
+                                    stateManager.currentFocusArea = above
                                 } else {
-                                    // At the top-most action group, move to ISSUE if available and user has permission, otherwise TopBar
-                                    if (hasAnyIssuePermission && stateManager.statusInfo?.let { it.isAvailable || it.isPartiallyAvailable } == true) {
-                                        stateManager.currentFocusArea = FocusArea.ISSUE
-                                    } else {
-                                        // Skip ISSUE and go to TopBar
-                                        appFocusManager.setFocus(AppFocusState.TopBar(TopBarFocus.Search))
-                                    }
+                                    appFocusManager.setFocus(AppFocusState.TopBar(TopBarFocus.Search))
                                 }
                             }
 
@@ -1293,17 +1280,15 @@ fun MediaDetails(
                                         stateManager.selectedTagIndex =
                                             (previousRowStart + offset).coerceAtMost(stateManager.leftmostTags[currentRowIndex] - 1)
                                     } else {
-                                        stateManager.currentFocusArea = FocusArea.OVERVIEW
+                                        focusButtonsFromBelow()
                                     }
                                 } else {
-                                    stateManager.currentFocusArea = FocusArea.OVERVIEW
+                                    focusButtonsFromBelow()
                                 }
                             }
 
                             FocusArea.CAST -> {
-                                // Up from CAST goes to bottom-most visible action button
-                                stateManager.currentFocusArea =
-                                    buttonFocusOrder.lastOrNull() ?: FocusArea.OVERVIEW
+                                focusAboveCarousels()
                             }
 
                             FocusArea.CREW -> {
@@ -1311,14 +1296,8 @@ fun MediaDetails(
                                     stateManager.currentFocusArea = FocusArea.CAST
                                     stateManager.selectedCastIndex = 0
                                 } else {
-                                    stateManager.currentFocusArea =
-                                        buttonFocusOrder.lastOrNull() ?: FocusArea.OVERVIEW
+                                    focusAboveCarousels()
                                 }
-                            }
-
-                            FocusArea.ISSUE -> {
-                                // From Issue, go directly to TopBar
-                                appFocusManager.setFocus(AppFocusState.TopBar(TopBarFocus.Search))
                             }
 
                             FocusArea.FOURK_REGULAR_OPTION -> {
@@ -1351,9 +1330,7 @@ fun MediaDetails(
                                     stateManager.currentFocusArea = FocusArea.CAST
                                     stateManager.selectedCastIndex = 0
                                 } else {
-                                    // Navigate to the last visible action button
-                                    stateManager.currentFocusArea =
-                                        buttonFocusOrder.lastOrNull() ?: FocusArea.OVERVIEW
+                                    focusAboveCarousels()
                                 }
                             }
 
@@ -1374,51 +1351,17 @@ fun MediaDetails(
 
                         // Original business logic for Down navigation
                         when (stateManager.currentFocusArea) {
-                            FocusArea.OVERVIEW -> {
-                                if (stateManager.hasTags) {
-                                    // Preselect the leftmost tag in the top row to prevent scroll-to-top jitter
-                                    stateManager.selectedTagIndex =
-                                        stateManager.leftmostTags.firstOrNull() ?: 0
-                                    stateManager.currentFocusArea = FocusArea.TAGS
-                                } else if (stateManager.hasCast) {
-                                    FocusArea.CAST
-                                } else if (stateManager.hasCrew) {
-                                    FocusArea.CREW
+                            FocusArea.OVERVIEW -> focusFirstSection()
+
+                            in FocusArea.ACTION_BUTTONS -> {
+                                val below = buttonOnNextLine(
+                                    stateManager.currentFocusArea, buttonFocusOrder, buttonCenters, down = true
+                                )
+                                if (below != null) {
+                                    stateManager.currentFocusArea = below
                                 } else {
-                                    // Navigate to issue button if available and user has permission, otherwise to action buttons
-                                    if (hasAnyIssuePermission && stateManager.statusInfo?.let { it.isAvailable || it.isPartiallyAvailable } == true) {
-                                        FocusArea.ISSUE
-                                    } else {
-                                        stateManager.currentFocusArea =
-                                            buttonFocusOrder.firstOrNull() ?: FocusArea.OVERVIEW
-                                    }
-                                }
-                            }
-
-                            FocusArea.ISSUE -> {
-                                // Navigate to the first visible action button
-                                stateManager.currentFocusArea =
-                                    buttonFocusOrder.firstOrNull() ?: FocusArea.OVERVIEW
-                            }
-
-                            FocusArea.PLAY,
-                            FocusArea.REQUEST_HD, FocusArea.REQUEST_4K, FocusArea.REQUEST_SINGLE,
-                            FocusArea.MANAGE_HD, FocusArea.MANAGE_4K, FocusArea.MANAGE_SINGLE,
-                            FocusArea.WATCHLIST_ACTION,
-                            FocusArea.TRAILER -> {
-                                // Down should move to the first half (left) of the next action group
-                                val target = nextActionGroupFirst(stateManager.currentFocusArea)
-                                if (target != null) {
-                                    stateManager.currentFocusArea = target
-                                } else if (stateManager.hasCast) {
-                                    stateManager.currentFocusArea = FocusArea.CAST
-                                    stateManager.selectedCastIndex = 0
-                                } else if (stateManager.hasCrew) {
-                                    stateManager.currentFocusArea = FocusArea.CREW
-                                    stateManager.selectedCrewIndex = 0
-                                } else if (stateManager.hasSimilarMedia) {
-                                    stateManager.currentFocusArea = FocusArea.SIMILAR_MEDIA
-                                    stateManager.selectedSimilarMediaIndex = 0
+                                    lastFocusedButton = stateManager.currentFocusArea
+                                    focusFirstSection()
                                 }
                             }
 
@@ -1435,16 +1378,16 @@ fun MediaDetails(
                                             (media.keywords?.size ?: 0) - 1
                                         )
                                 } else {
-                                    // If we're in the bottom row or there's only one row, always go to the cast
+                                    // Bottom row of tags: on to the first carousel
                                     if (stateManager.hasCast) {
                                         stateManager.currentFocusArea = FocusArea.CAST
                                         stateManager.selectedCastIndex = 0
                                     } else if (stateManager.hasCrew) {
                                         stateManager.currentFocusArea = FocusArea.CREW
                                         stateManager.selectedCrewIndex = 0
-                                    } else {
-                                        stateManager.currentFocusArea =
-                                            buttonFocusOrder.firstOrNull() ?: FocusArea.OVERVIEW
+                                    } else if (stateManager.hasSimilarMedia) {
+                                        stateManager.currentFocusArea = FocusArea.SIMILAR_MEDIA
+                                        stateManager.selectedSimilarMediaIndex = 0
                                     }
                                 }
                             }
@@ -1475,11 +1418,7 @@ fun MediaDetails(
                         // Original business logic for Left navigation
                         when (stateManager.currentFocusArea) {
                             FocusArea.TAGS -> {
-                                if (stateManager.leftmostTags.contains(stateManager.selectedTagIndex)) {
-                                    buttonFocusOrder.firstOrNull()?.let {
-                                        stateManager.currentFocusArea = it
-                                    }
-                                } else {
+                                if (stateManager.selectedTagIndex > 0) {
                                     stateManager.selectedTagIndex--
                                 }
                             }
@@ -1502,15 +1441,10 @@ fun MediaDetails(
                                 }
                             }
 
-                            // Enable left-right toggling across split buttons
-                            FocusArea.REQUEST_4K -> {
-                                // Move back to HD half
-                                stateManager.currentFocusArea = FocusArea.REQUEST_HD
-                            }
-
-                            FocusArea.MANAGE_4K -> {
-                                // Move back to HD half
-                                stateManager.currentFocusArea = FocusArea.MANAGE_HD
+                            in FocusArea.ACTION_BUTTONS -> {
+                                buttonFocusOrder.getOrNull(
+                                    buttonFocusOrder.indexOf(stateManager.currentFocusArea) - 1
+                                )?.let { stateManager.currentFocusArea = it }
                             }
 
                             else -> {}
@@ -1519,121 +1453,10 @@ fun MediaDetails(
                     onRight = {
                         // Original business logic for Right navigation
                         when (stateManager.currentFocusArea) {
-                            FocusArea.PLAY -> {
-                                stateManager.currentFocusArea = FocusArea.TAGS
-                            }
-
-                            FocusArea.REQUEST_HD -> {
-                                // Navigate to 4K half of split button
-                                stateManager.currentFocusArea = FocusArea.REQUEST_4K
-                            }
-
-                            FocusArea.REQUEST_4K -> {
-                                // Navigate to tags
-                                if (stateManager.hasTags) {
-                                    stateManager.currentFocusArea = FocusArea.TAGS
-                                    stateManager.selectedTagIndex =
-                                        stateManager.leftmostTags.first()
-                                } else if (stateManager.hasCast) {
-                                    stateManager.currentFocusArea = FocusArea.CAST
-                                    stateManager.selectedCastIndex = 0
-                                } else if (stateManager.hasCrew) {
-                                    stateManager.currentFocusArea = FocusArea.CREW
-                                    stateManager.selectedCrewIndex = 0
-                                }
-                            }
-
-                            FocusArea.REQUEST_SINGLE -> {
-                                // Navigate to tags
-                                if (stateManager.hasTags) {
-                                    stateManager.currentFocusArea = FocusArea.TAGS
-                                    stateManager.selectedTagIndex =
-                                        stateManager.leftmostTags.first()
-                                } else if (stateManager.hasCast) {
-                                    stateManager.currentFocusArea = FocusArea.CAST
-                                    stateManager.selectedCastIndex = 0
-                                } else if (stateManager.hasCrew) {
-                                    stateManager.currentFocusArea = FocusArea.CREW
-                                    stateManager.selectedCrewIndex = 0
-                                }
-                            }
-
-                            FocusArea.MANAGE_HD -> {
-                                // Navigate to 4K half of split button
-                                stateManager.currentFocusArea = FocusArea.MANAGE_4K
-                            }
-
-                            FocusArea.MANAGE_4K -> {
-                                // Navigate to tags
-                                if (stateManager.hasTags) {
-                                    stateManager.currentFocusArea = FocusArea.TAGS
-                                    stateManager.selectedTagIndex =
-                                        stateManager.leftmostTags.first()
-                                } else if (stateManager.hasCast) {
-                                    stateManager.currentFocusArea = FocusArea.CAST
-                                    stateManager.selectedCastIndex = 0
-                                } else if (stateManager.hasCrew) {
-                                    stateManager.currentFocusArea = FocusArea.CREW
-                                    stateManager.selectedCrewIndex = 0
-                                }
-                            }
-
-                            FocusArea.MANAGE_SINGLE -> {
-                                // Navigate to tags
-                                if (stateManager.hasTags) {
-                                    stateManager.currentFocusArea = FocusArea.TAGS
-                                    stateManager.selectedTagIndex =
-                                        stateManager.leftmostTags.first()
-                                } else if (stateManager.hasCast) {
-                                    stateManager.currentFocusArea = FocusArea.CAST
-                                    stateManager.selectedCastIndex = 0
-                                } else if (stateManager.hasCrew) {
-                                    stateManager.currentFocusArea = FocusArea.CREW
-                                    stateManager.selectedCrewIndex = 0
-                                }
-                            }
-
-                            FocusArea.WATCHLIST_ACTION -> {
-                                if (stateManager.hasTags) {
-                                    stateManager.currentFocusArea = FocusArea.TAGS
-                                    stateManager.selectedTagIndex =
-                                        stateManager.leftmostTags.first()
-                                } else if (stateManager.hasCast) {
-                                    stateManager.currentFocusArea = FocusArea.CAST
-                                    stateManager.selectedCastIndex = 0
-                                } else if (stateManager.hasCrew) {
-                                    stateManager.currentFocusArea = FocusArea.CREW
-                                    stateManager.selectedCrewIndex = 0
-                                }
-                            }
-
-                            FocusArea.TRAILER -> {
-                                if (stateManager.hasTags) {
-                                    stateManager.currentFocusArea = FocusArea.TAGS
-                                    stateManager.selectedTagIndex =
-                                        stateManager.leftmostTags.first()
-                                } else if (stateManager.hasCast) {
-                                    stateManager.currentFocusArea = FocusArea.CAST
-                                    stateManager.selectedCastIndex = 0
-                                } else if (stateManager.hasCrew) {
-                                    stateManager.currentFocusArea = FocusArea.CREW
-                                    stateManager.selectedCrewIndex = 0
-                                }
-                            }
-
-                            FocusArea.ISSUE -> {
-                                // Navigate right from ISSUE to Tags/Cast/Crew
-                                if (stateManager.hasTags) {
-                                    stateManager.currentFocusArea = FocusArea.TAGS
-                                    stateManager.selectedTagIndex =
-                                        stateManager.leftmostTags.first()
-                                } else if (stateManager.hasCast) {
-                                    stateManager.currentFocusArea = FocusArea.CAST
-                                    stateManager.selectedCastIndex = 0
-                                } else if (stateManager.hasCrew) {
-                                    stateManager.currentFocusArea = FocusArea.CREW
-                                    stateManager.selectedCrewIndex = 0
-                                }
+                            in FocusArea.ACTION_BUTTONS -> {
+                                buttonFocusOrder.getOrNull(
+                                    buttonFocusOrder.indexOf(stateManager.currentFocusArea) + 1
+                                )?.let { stateManager.currentFocusArea = it }
                             }
 
                             FocusArea.TAGS -> {
@@ -1700,13 +1523,6 @@ fun MediaDetails(
                                         "MediaDetails",
                                         "⏸️ Enter key ignored for PLAY_BUTTON (navigation: ${timeSinceNavigation}ms < 300ms)"
                                     )
-                                }
-                            }
-
-                            FocusArea.READ_MORE -> {
-                                if (stateManager.hasReadMoreButton) {
-                                    stateManager.isFullOverviewShown =
-                                        !stateManager.isFullOverviewShown
                                 }
                             }
 
@@ -2092,6 +1908,8 @@ fun MediaDetails(
                     }
                 }
 
+                var titleScrolledAway by remember { mutableStateOf(false) }
+
                 // Backdrop
                 Box(
                     modifier = Modifier
@@ -2121,14 +1939,10 @@ fun MediaDetails(
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color(0xFF121827).copy(alpha = 0.65f),
-                                        Color(0xFF121827).copy(alpha = 0.85f),
-                                        Color(0xFF121827).copy(alpha = 1.0f),
-                                        Color(0xFF121827)
-                                    ),
-                                    startY = 0f,
-                                    endY = 1.5f * 1000f // Adjust this value to fine-tune the gradient end point
+                                    0f to Color(0xFF121827).copy(alpha = 0.65f),
+                                    0.36f to Color(0xFF121827).copy(alpha = 0.8f),
+                                    0.7f to Color(0xFF121827).copy(alpha = 0.95f),
+                                    1f to Color(0xFF121827)
                                 )
                             )
                     )
@@ -2136,11 +1950,14 @@ fun MediaDetails(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(top = 50.dp) // Push content below the top bar
+                            .padding(top = SCREEN_TOP_MARGIN + 42.dp) // Push content below the top bar
                             .verticalScroll(scrollState)
                             .focusRequester(focusRequester)
                             .focusable()
-                            .onGloballyPositioned { stateManager.isCompositionReady = true }
+                            .onGloballyPositioned {
+                                scrollContent[0] = it
+                                stateManager.isCompositionReady = true
+                            }
                     ) {
                         // Load server configuration when the screen loads to enable 4K capability detection
                         LaunchedEffect(media.mediaType) {
@@ -2177,89 +1994,78 @@ fun MediaDetails(
 
                         Column(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(start = 16.dp, top = 16.dp, end = 16.dp)
+                                .fillMaxWidth()
+                                .padding(start = SCREEN_MARGIN, top = 8.dp, end = SCREEN_MARGIN)
                         ) {
-                            // Main content (poster, overview, info table)
-                            Row(modifier = Modifier.fillMaxWidth()) {
-                                // Left column: Poster and Request button
-                                Column(modifier = Modifier.width(200.dp)) {
-                                    // Poster
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .aspectRatio(2f / 3f)
-                                    ) {
-                                        val mediaForCard = remember(media) {
-                                            Media(
-                                                id = media.id,
-                                                mediaType = media.mediaType?.name?.lowercase()
-                                                    ?: "",
-                                                title = media.title ?: "",
-                                                name = media.name ?: "",
-                                                posterPath = media.posterPath ?: "",
-                                                backdropPath = media.backdropPath ?: "",
-                                                overview = media.overview,
-                                                mediaInfo = media.mediaInfo?.copy() // Create a copy to avoid reference issues
-                                            )
-                                        }
-                                        MediaCard(
-                                            mediaContent = mediaForCard,
-                                            context = context,
-                                            imageLoader = imageLoader,
-                                            isSelected = false,
-                                            cardWidth = 200.dp,
-                                            cardHeight = 300.dp,
-                                            showDownloadProgress = false,
-                                            modifier = Modifier.fillMaxSize()
+                            // Poster, title and buttons. Drawn above the overview, which the
+                            // tooltip of a focused button overlaps.
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .zIndex(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.Top)
+                                        .size(150.dp, 225.dp)
+                                ) {
+                                    val mediaForCard = remember(media) {
+                                        Media(
+                                            id = media.id,
+                                            mediaType = media.mediaType?.name?.lowercase()
+                                                ?: "",
+                                            title = media.title ?: "",
+                                            name = media.name ?: "",
+                                            posterPath = media.posterPath ?: "",
+                                            backdropPath = media.backdropPath ?: "",
+                                            overview = media.overview,
+                                            mediaInfo = media.mediaInfo?.copy() // Create a copy to avoid reference issues
                                         )
                                     }
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    // Action buttons section
-                                    MediaDetailsActionButtons(
-                                        media = media,
-                                        viewModel = viewModel,
-                                        currentFocusArea = stateManager.currentFocusArea,
-                                        actionButtonStates = actionButtonStates,
-                                        canRequestMedia = canRequestMedia,
-                                        has4kCapability = has4kCapability,
-                                        showWatchlistButton = showWatchlistButton,
-                                        isInWatchlist = isInWatchlist,
-                                        onFocusChange = { newFocus ->
-                                            stateManager.currentFocusArea = newFocus
-                                        },
-                                        context = context
+                                    MediaCard(
+                                        mediaContent = mediaForCard,
+                                        context = context,
+                                        imageLoader = imageLoader,
+                                        isSelected = false,
+                                        cardWidth = 150.dp,
+                                        cardHeight = 225.dp,
+                                        showDownloadProgress = false,
+                                        showBadges = false,
+                                        // The card has 5dp of padding around the poster
+                                        modifier = Modifier.requiredSize(160.dp, 235.dp)
                                     )
-
                                 }
-                                Spacer(modifier = Modifier.width(16.dp))
-                                // Middle and Right columns: Overview and Info Table
-                                MediaDetailsContentLayout(
-                                    media = media,
-                                    viewModel = viewModel,
-                                    currentFocusArea = stateManager.currentFocusArea,
-                                    isFullOverviewShown = stateManager.isFullOverviewShown,
-                                    onToggleFullOverview = { stateManager.isFullOverviewShown = it },
-                                    hasTags = stateManager.hasTags,
-                                    statusInfo = stateManager.statusInfo,
-                                    has4kCapability = has4kCapability,
-                                    hasReadMoreButton = stateManager.hasReadMoreButton,
-                                    onLeftmostTagsUpdated = { stateManager.leftmostTags = it },
-                                    onTagPositionsUpdated = { 
-                                        stateManager.tagPositions = it
-                                        if (BuildConfig.DEBUG) {
-                                            Log.d(
-                                                "MediaDetails",
-                                                "🏷️ Tag positions updated: ${it.size} positions, current focus: $stateManager.currentFocusArea"
-                                            )
+                                Spacer(modifier = Modifier.width(22.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    MediaDetailsTitle(
+                                        media = media,
+                                        statusInfo = stateManager.statusInfo,
+                                        showFourKStatus = has4kCapability,
+                                        titleModifier = Modifier.onGloballyPositioned {
+                                            // The bounds are clipped to the scroll area
+                                            titleScrolledAway = it.boundsInRoot().isEmpty
                                         }
-                                    },
-                                    selectedTagIndex = stateManager.selectedTagIndex,
-                                    context = context,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                    )
+                                    MediaDetailsActionButtons(
+                                        buttons = buttons,
+                                        currentFocusArea = stateManager.currentFocusArea,
+                                        onButtonPlaced = { area, center -> buttonCenters[area] = center },
+                                        modifier = Modifier.padding(top = 15.dp, bottom = 5.dp)
+                                    )
+                                }
                             }
+                            MediaDetailsContentLayout(
+                                media = media,
+                                viewModel = viewModel,
+                                currentFocusArea = stateManager.currentFocusArea,
+                                hasTags = stateManager.hasTags,
+                                onLeftmostTagsUpdated = { stateManager.leftmostTags = it },
+                                onTagPositionsUpdated = { stateManager.tagPositions = it },
+                                onSectionPlaced = { area, coordinates -> sections[area] = coordinates },
+                                selectedTagIndex = stateManager.selectedTagIndex,
+                                modifier = Modifier.padding(top = 23.dp)
+                            )
                         }
 
                         // Cast, Crew, and Similar Media Carousels
@@ -2279,10 +2085,19 @@ fun MediaDetails(
                             onCrewCountUpdate = { stateManager.crewCount = it },
                             navigationManager = navigationManager,
                             coroutineScope = coroutineScope,
-                            context = context
+                            context = context,
+                            onSectionPlaced = { area, coordinates -> sections[area] = coordinates }
                         )
                     }
+
+                    PinnedDetailsTitle(media = media, visible = titleScrolledAway)
                 }
+                val density = LocalDensity.current
+                /** Scroll position that puts a section's heading just below the top bar. */
+                fun sectionScroll(area: Int): Int =
+                    (sectionTop(area) - with(density) { 16.dp.roundToPx() })
+                        .coerceIn(0, scrollState.maxValue)
+
                 // Scroll the screen to keep the highlighted area visible
                 LaunchedEffect(
                     stateManager.currentFocusArea,
@@ -2294,165 +2109,29 @@ fun MediaDetails(
                     // Skip auto-scroll during state restoration to preserve manually restored scroll position
                     if (returnState.isPending || hasJustRestored) return@LaunchedEffect
                     when (stateManager.currentFocusArea) {
-                        // Top regions and all action buttons should keep the view near the top
                         FocusArea.OVERVIEW,
-                        FocusArea.READ_MORE,
-                        FocusArea.ISSUE -> {
-                            scrollState.animateScrollToCompat(0)
-                        }
+                        in FocusArea.ACTION_BUTTONS -> scrollState.animateScrollToCompat(0)
 
-                        // Action buttons: center vertically within reasonable bounds based on button index
-                        FocusArea.PLAY,
-                        FocusArea.REQUEST_HD,
-                        FocusArea.REQUEST_4K,
-                        FocusArea.REQUEST_SINGLE,
-                        FocusArea.MANAGE_HD,
-                        FocusArea.MANAGE_4K,
-                        FocusArea.MANAGE_SINGLE,
-                        FocusArea.WATCHLIST_ACTION,
-                        FocusArea.TRAILER,
-                            -> {
-                            // The 4K half of a split Request used to be excluded from auto-scroll
-                            // altogether, because per-focus-area indexing gave it a different
-                            // target from the HD half and moving across the row jumped the page.
-                            // Row-based targeting below gives both halves the same target, so the
-                            // exclusion is no longer needed — and it was harmful: arriving on the
-                            // 4K half from the carousels below skipped the scroll entirely and left
-                            // the page wherever it was, with the header off-screen.
-                            //
-                            // Grouped by rendered row rather than by focus area: a split
-                            // Request/Manage is two focus areas sharing one row, and counting them
-                            // separately pushed everything below it a row further down than it
-                            // actually sits.
-                            val buttonRows = buildList {
-                                if (actionButtonStates["play"]?.isVisible == true) {
-                                    add(listOf(FocusArea.PLAY))
-                                }
-                                if (actionButtonStates["request"]?.isVisible == true) {
-                                    add(
-                                        if (actionButtonStates["request"]?.isSplit == true) {
-                                            listOf(FocusArea.REQUEST_HD, FocusArea.REQUEST_4K)
-                                        } else {
-                                            listOf(FocusArea.REQUEST_SINGLE)
-                                        }
-                                    )
-                                }
-                                if (showWatchlistButton) add(listOf(FocusArea.WATCHLIST_ACTION))
-                                if (actionButtonStates["manage"]?.isVisible == true) {
-                                    add(
-                                        if (actionButtonStates["manage"]?.isSplit == true) {
-                                            listOf(FocusArea.MANAGE_HD, FocusArea.MANAGE_4K)
-                                        } else {
-                                            listOf(FocusArea.MANAGE_SINGLE)
-                                        }
-                                    )
-                                }
-                                if (actionButtonStates["trailer"]?.isVisible == true) {
-                                    add(listOf(FocusArea.TRAILER))
-                                }
-                            }
-                            val rowIndex = buttonRows
-                                .indexOfFirst { stateManager.currentFocusArea in it }
-                                .coerceAtLeast(0)
-                            if (rowIndex <= TOP_ANCHORED_BUTTON_ROWS) {
-                                // The button column sits directly under the poster, so these rows
-                                // are all on screen with the page at the top. Anchor there instead
-                                // of scrolling the header away: moving up from the carousels onto a
-                                // Request button used to leave the poster, title and description
-                                // cut off above the viewport whenever a Play button pushed Request
-                                // off the first row.
-                                scrollState.animateScrollToCompat(0)
-                            } else {
-                                // Deeper in a long column the button itself would fall below the
-                                // fold at the top, so keep the conservative position.
-                                val target = scrollTargetPercent(scrollState.maxValue, 20)
-                                scrollState.animateScrollToCompat(target)
-                            }
-                        }
-
-                        // Tags: ensure the selected tag is visible with proper bounds checking
+                        // Scroll only as far as it takes to show the whole selected tag
                         FocusArea.TAGS -> {
-                            if (BuildConfig.DEBUG) {
-                                Log.d(
-                                    "MediaDetails",
-                                    "🏷️ TAGS focus triggered - selectedIndex: ${stateManager.selectedTagIndex}, tagPositions: ${stateManager.tagPositions.size}, hasTags: ${stateManager.hasTags}, currentScroll: ${scrollState.value}, maxScroll: ${scrollState.maxValue}"
-                                )
-                            }
-                            
-                            val selectedY = stateManager.tagPositions
+                            val rowTop = sectionTop(FocusArea.TAGS) + (stateManager.tagPositions
                                 .firstOrNull { it.first == stateManager.selectedTagIndex }
-                                ?.second?.toInt()
-                            if (selectedY != null) {
-                                // Adjust tag position to account for current scroll position and content offset
-                                // Tags are positioned after the action buttons and overview, so we need to add that offset
-                                val contentOffset = 400 // Approximate offset for poster, action buttons, and overview
-                                val adjustedTagY = selectedY + contentOffset
-                                // Calculate the viewport height based on actual screen dimensions
-                                // Android TV typically has 1080p resolution, minus top bar (50dp) and padding
-                                // This gives us approximately 900-950 pixels of visible content height
-                                val viewportHeight = 900 // Fixed viewport height for consistent scrolling behavior
-                                val currentScroll = scrollState.value
-                                val viewportBottom = currentScroll + viewportHeight
-                                
-                                // Check if the tag is outside the viewport
-                                val tagTop = adjustedTagY
-                                val tagBottom = adjustedTagY + 60 // More accurate tag height (padding + text + icon)
-                                
-                                val targetScroll = when {
-                                    // Tag is above viewport - scroll up to show it
-                                    tagTop < currentScroll -> {
-                                        // Position tag near top of viewport with some padding
-                                        (tagTop - 120).coerceAtLeast(0) // Increased padding from 100 to 120
-                                    }
-                                    // Tag is below viewport - scroll down to show it
-                                    tagBottom > viewportBottom -> {
-                                        // Position tag near bottom of viewport with some padding
-                                        (tagBottom - viewportHeight + 120).coerceAtMost(scrollState.maxValue) // Increased padding from 100 to 120
-                                    }
-                                    // Tag is already visible - no need to scroll
-                                    else -> currentScroll
-                                }
-                                
-                                // Only scroll if we need to move
-                                if (targetScroll != currentScroll) {
-                                    if (BuildConfig.DEBUG) {
-                                        Log.d(
-                                            "MediaDetails",
-                                            "🏷️ Scrolling to tag ${stateManager.selectedTagIndex}: current=$currentScroll, target=$targetScroll, tagY=$selectedY->$adjustedTagY, viewport=$currentScroll-$viewportBottom"
-                                        )
-                                    }
-                                    scrollState.animateScrollToCompat(targetScroll)
-                                } else {
-                                    if (BuildConfig.DEBUG) {
-                                        Log.d(
-                                            "MediaDetails",
-                                            "🏷️ Tag ${stateManager.selectedTagIndex} already visible at Y=$selectedY->$adjustedTagY, viewport=$currentScroll-$viewportBottom, currentScroll=$currentScroll, no scrolling needed"
-                                        )
-                                    }
-                                }
-                            } else {
-                                // Fallback: if we can't find the tag position, scroll to show tags section
-                                // This is approximately where tags start (after action buttons and overview)
-                                val tagsSectionStart = scrollTargetPercent(scrollState.maxValue, 30)
-                                if (BuildConfig.DEBUG) {
-                                    Log.d(
-                                        "MediaDetails",
-                                        "🏷️ Tag position not found for index ${stateManager.selectedTagIndex}, scrolling to tags section at $tagsSectionStart"
-                                    )
-                                }
-                                scrollState.animateScrollToCompat(tagsSectionStart)
-                            }
+                                ?.second?.toInt() ?: 0)
+                            val margin = with(density) { 24.dp.roundToPx() }
+                            val rowHeight = with(density) { 32.dp.roundToPx() }
+                            // The buttons and first tag line fit together on most titles: go back up
+                            val lowest = rowTop + rowHeight + margin - scrollState.viewportSize
+                            val target = lowest.coerceIn(0, scrollState.maxValue)
+                            scrollState.animateScrollToCompat(target)
                         }
 
-                        // Cast and Crew live below; scroll to approximate sections
                         FocusArea.CAST -> {
-                            val target = scrollTargetPercent(scrollState.maxValue, 65)
-                            scrollState.animateScrollToCompat(target)
+                            scrollState.animateScrollToCompat(sectionScroll(FocusArea.CAST))
                         }
 
                             FocusArea.CREW -> {
                                 if (stateManager.hasSimilarMedia) {
-                                    val target = scrollTargetPercent(scrollState.maxValue, 75)
+                                    val target = sectionScroll(FocusArea.CREW)
                                     scrollState.animateScrollToCompat(target)
                                     // Save the scroll position after auto-scroll completes
                                     if (!returnState.isPending) {

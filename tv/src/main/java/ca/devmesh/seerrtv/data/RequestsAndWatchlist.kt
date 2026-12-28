@@ -5,6 +5,7 @@ import ca.devmesh.seerrtv.BuildConfig
 import ca.devmesh.seerrtv.data.SeerrApiService.Companion.DEFAULT_PAGE_SIZE
 import ca.devmesh.seerrtv.model.Discover
 import ca.devmesh.seerrtv.model.Media
+import ca.devmesh.seerrtv.model.MediaDetails
 import ca.devmesh.seerrtv.model.MediaRequestBody
 import ca.devmesh.seerrtv.model.Request
 import ca.devmesh.seerrtv.model.RequestResponse
@@ -27,7 +28,7 @@ private data class WatchlistRequestBody(
  * Returns the "Your Watchlist" media for the current user.
  *
  * This uses Overseerr/Seerr's /discover/watchlist endpoint. The watchlist API returns
- * minimal data (tmdbId, title, mediaType) without posterPath/backdropPath. We enrich
+ * minimal data (tmdbId, title, mediaType) without artwork, overview or status. We enrich
  * items missing poster data by fetching full details from the movie/tv endpoints.
  */
 suspend fun SeerrApiService.getWatchlist(reset: Boolean = false): ApiResult<List<Media>> {
@@ -35,7 +36,7 @@ suspend fun SeerrApiService.getWatchlist(reset: Boolean = false): ApiResult<List
     if (reset) resetPaginationState(endpoint)
     return when (val result = fetchSinglePage(endpoint)) {
         is ApiResult.Success -> ApiResult.Success(
-            data = enrichWatchlistWithPosters(result.data.results),
+            data = enrichWatchlist(result.data.results),
             paginationInfo = result.paginationInfo
         )
         is ApiResult.Error -> result
@@ -44,10 +45,10 @@ suspend fun SeerrApiService.getWatchlist(reset: Boolean = false): ApiResult<List
 }
 
 /**
- * Fetches poster/backdrop for watchlist items that lack them.
+ * Fetches the details of watchlist items that came without them.
  * The Seerr discover/watchlist API returns only tmdbId, title, mediaType.
  */
-private suspend fun SeerrApiService.enrichWatchlistWithPosters(results: List<Media>): List<Media> = coroutineScope {
+private suspend fun SeerrApiService.enrichWatchlist(results: List<Media>): List<Media> = coroutineScope {
     results.map { media ->
         async {
             val base = media.tmdbId?.let { tid ->
@@ -57,27 +58,30 @@ private suspend fun SeerrApiService.enrichWatchlistWithPosters(results: List<Med
                 // Same sentinel as main-screen rows: tmdbId may be 0 while id is the real TMDB id.
                 val tmdbKey =
                     (base.tmdbId?.takeIf { it > 0 } ?: base.id.takeIf { it > 0 } ?: base.tmdbId ?: base.id).toString()
-                when (base.mediaType.lowercase()) {
-                    "movie" -> when (val details = getMovieDetails(tmdbKey)) {
-                        is ApiResult.Success -> base.copy(
-                            posterPath = details.data.posterPath,
-                            backdropPath = details.data.backdropPath
-                        )
-                        else -> base
-                    }
-                    "tv" -> when (val details = getTVDetails(tmdbKey)) {
-                        is ApiResult.Success -> base.copy(
-                            posterPath = details.data.posterPath,
-                            backdropPath = details.data.backdropPath
-                        )
-                        else -> base
-                    }
-                    else -> base
+                val details = when (base.mediaType.lowercase()) {
+                    "movie" -> getMovieDetails(tmdbKey)
+                    "tv" -> getTVDetails(tmdbKey)
+                    else -> null
                 }
+                if (details is ApiResult.Success) base.withDetails(details.data) else base
             } else base
         }
     }.awaitAll()
 }
+
+/** Everything the card and the home header show, including the status. */
+private fun Media.withDetails(details: MediaDetails): Media = copy(
+    title = details.title ?: title,
+    name = details.name ?: name,
+    overview = details.overview,
+    genreIds = details.genres.map { it.id },
+    releaseDate = details.releaseDate,
+    firstAirDate = details.firstAirDate,
+    voteAverage = details.voteAverage,
+    posterPath = details.posterPath,
+    backdropPath = details.backdropPath,
+    mediaInfo = mediaInfo ?: details.mediaInfo
+)
 
 suspend fun SeerrApiService.requestMedia(requestBody: MediaRequestBody): ApiResult<Boolean> {
     val jsonPayload = json.encodeToString(requestBody)

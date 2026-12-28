@@ -58,8 +58,10 @@ import ca.devmesh.seerrtv.ui.focus.createSettingsScreenDpadConfig
 import kotlin.time.Duration.Companion.milliseconds
 import ca.devmesh.seerrtv.data.getAuthenticatedUser
 import ca.devmesh.seerrtv.data.getRegions
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
+import ca.devmesh.seerrtv.ui.components.SCREEN_TOP_MARGIN
 
-private const val SETTINGS_LEFT_PANEL_WIDTH_DP = 320
+private const val SETTINGS_LEFT_PANEL_WIDTH_DP = 352
 private const val UPDATE_JSON_URL = "https://api.github.com/repos/devmesh-git/seerrtv/releases/latest"
 
 enum class SettingsMenuItem {
@@ -178,7 +180,7 @@ fun SettingsScreen(
                 text = stringResource(R.string.settingsMenu_title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = Color.White,
-                modifier = Modifier.padding(start = 24.dp, top = 24.dp, bottom = 24.dp)
+                modifier = Modifier.padding(start = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN, bottom = 24.dp)
             )
             val listState = rememberLazyListState()
             LaunchedEffect(controller.selectedIndex) {
@@ -209,9 +211,8 @@ fun SettingsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(60.dp)
                     .background(Color(0xFF111827))
-                    .padding(horizontal = 16.dp),
+                    .padding(start = SCREEN_MARGIN, end = 16.dp, top = 16.dp, bottom = SCREEN_TOP_MARGIN),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -312,7 +313,7 @@ private fun ToggleDetailView(title: String, value: String, description: String) 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(start = 24.dp, end = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
     ) {
         Text(
             text = title,
@@ -345,7 +346,7 @@ private fun ConfigSummaryView(controller: SettingsScreenController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(start = 24.dp, end = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
     ) {
         Text(
             text = stringResource(R.string.settingsMenu_configMenu),
@@ -385,7 +386,7 @@ private fun CheckForUpdateDetailView() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(start = 24.dp, end = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
     ) {
         Text(
             text = stringResource(R.string.settingsMenu_checkForUpdateTitle),
@@ -412,7 +413,7 @@ private fun SettingsRightPanelPlaceholder() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(start = 24.dp, end = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN),
         contentAlignment = Alignment.CenterStart
     ) {
         Text(
@@ -462,7 +463,7 @@ private fun UserProfilesSummaryView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp)
+            .padding(start = 24.dp, end = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
     ) {
         Text(
             text = stringResource(R.string.userProfiles_settingsSummary_title),
@@ -653,7 +654,7 @@ fun ConfigApiSubMenu(controller: SettingsScreenController) {
             .fillMaxHeight()
             .fillMaxWidth()
             .background(Color(0xFF1F2937))
-            .padding(24.dp)
+            .padding(start = 24.dp, end = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
     ) {
         Text(
             text = stringResource(R.string.settingsMenu_configMenu),
@@ -844,7 +845,7 @@ fun MenuItem(item: MenuItem, isSelected: Boolean, isDimmed: Boolean = false) {
                     else -> Color.Transparent
                 }
             )
-            .padding(horizontal = 16.dp),
+            .padding(start = SCREEN_MARGIN, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -919,7 +920,7 @@ fun AppLanguageSubMenu(controller: SettingsScreenController) {
             .fillMaxHeight()
             .fillMaxWidth()
             .background(Color(0xFF1F2937))
-            .padding(24.dp)
+            .padding(start = 24.dp, end = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
     ) {
         Text(
             text = stringResource(R.string.settingsMenu_appLanguage),
@@ -990,7 +991,7 @@ fun DiscoveryLanguageSubMenu(controller: SettingsScreenController) {
             .fillMaxHeight()
             .fillMaxWidth()
             .background(Color(0xFF1F2937))
-            .padding(24.dp)
+            .padding(start = 24.dp, end = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
     ) {
         Text(
             text = stringResource(R.string.settingsMenu_discoveryMenu),
@@ -1053,7 +1054,7 @@ fun TrailerPlayerSubMenu(controller: SettingsScreenController) {
             .fillMaxHeight()
             .fillMaxWidth()
             .background(Color(0xFF1F2937))
-            .padding(24.dp)
+            .padding(start = 24.dp, end = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
     ) {
         Text(
             text = stringResource(R.string.settingsMenu_trailerPlayer),
@@ -1216,7 +1217,7 @@ fun DefaultStreamingRegionSubMenu(
             .fillMaxHeight()
             .fillMaxWidth()
             .background(Color(0xFF1F2937))
-            .padding(24.dp)
+            .padding(start = 24.dp, end = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
     ) {
         Text(
             text = stringResource(R.string.settingsMenu_defaultStreamingRegion),
@@ -1795,7 +1796,7 @@ fun CertificatesSubMenu(controller: SettingsScreenController) {
             .fillMaxHeight()
             .fillMaxWidth()
             .background(Color(0xFF1F2937))
-            .padding(24.dp)
+            .padding(start = 24.dp, end = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
     ) {
         Text(
             text = stringResource(R.string.settingsMenu_certificates),
@@ -1934,7 +1935,7 @@ private fun DiagnosticsListView(controller: SettingsScreenController) {
             .fillMaxHeight()
             .fillMaxWidth()
             .background(Color(0xFF1F2937))
-            .padding(24.dp)
+            .padding(start = 24.dp, end = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
     ) {
         Text(
             text = stringResource(R.string.settingsMenu_diagnostics),
@@ -2042,7 +2043,7 @@ private fun DiagnosticsDetailView(
             .fillMaxHeight()
             .fillMaxWidth()
             .background(Color(0xFF1F2937))
-            .padding(24.dp)
+            .padding(start = 24.dp, end = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
     ) {
         Text(
             text = stringResource(R.string.diagnostics_detailTitle),

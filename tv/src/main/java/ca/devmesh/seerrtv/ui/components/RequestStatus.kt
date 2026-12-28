@@ -1,5 +1,6 @@
 package ca.devmesh.seerrtv.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +11,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -65,7 +67,8 @@ object RequestStatus {
         status: Int,
         statusMap: Map<Int, StatusInfo>,
         style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium,
-        is4k: Boolean = false
+        is4k: Boolean = false,
+        outlined: Boolean = false
     ) {
         val statusInfo = statusMap[status] ?: StatusInfo(
             R.string.common_unknown,
@@ -83,6 +86,9 @@ object RequestStatus {
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = statusInfo.backgroundColor,
+            border = if (outlined) {
+                BorderStroke(1.dp, lerp(statusInfo.backgroundColor, Color.White, 0.4f))
+            } else null,
             modifier = modifier
         ) {
             Box(
@@ -118,14 +124,16 @@ object RequestStatus {
         modifier: Modifier = Modifier,
         status: Int?,
         is4k: Boolean = false,
-        style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium
+        style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium,
+        outlined: Boolean = false
     ) {
         StatusBadge(
             modifier = modifier,
             status = status ?: 0,
             statusMap = mediaStatusMap,
             style = style,
-            is4k = is4k
+            is4k = is4k,
+            outlined = outlined
         )
     }
 
@@ -140,7 +148,8 @@ object RequestStatus {
         fourKRequest: Request?,
         regularStatus: Int?,
         fourKStatus: Int?,
-        style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium
+        style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium,
+        outlined: Boolean = false
     ) {
         val hasRegular = regularRequest != null
         val hasFourK = fourKRequest != null
@@ -176,7 +185,8 @@ object RequestStatus {
                     MediaStatus(
                         status = regularStatus,
                         is4k = false,
-                        style = style
+                        style = style,
+                        outlined = outlined
                     )
                 }
                 
@@ -185,7 +195,8 @@ object RequestStatus {
                     MediaStatus(
                         status = fourKStatus,
                         is4k = true,
-                        style = style
+                        style = style,
+                        outlined = outlined
                     )
                 }
             }

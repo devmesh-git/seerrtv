@@ -27,7 +27,7 @@ object FocusArea {
     const val WATCHLIST_ACTION = 18
 
     /**
-     * The areas that live in the details screen's action-button column. Which of these exist
+     * The areas that live in the details screen's action-button row. Which of these exist
      * depends on availability, permissions and 4K capability, so the set can change while the
      * screen loads — an area that drops out of the live button order draws no highlight at all
      * and must be re-homed to a button that does exist.
@@ -41,7 +41,8 @@ object FocusArea {
         MANAGE_4K,
         MANAGE_SINGLE,
         WATCHLIST_ACTION,
-        TRAILER
+        TRAILER,
+        ISSUE
     )
 }
 
