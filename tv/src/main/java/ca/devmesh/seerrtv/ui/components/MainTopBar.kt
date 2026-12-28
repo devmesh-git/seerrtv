@@ -2,8 +2,10 @@ package ca.devmesh.seerrtv.ui.components
 
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.border
@@ -21,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ca.devmesh.seerrtv.R
@@ -53,14 +54,14 @@ fun MainTopBar(
     isSeriesFocused: Boolean = false,
     isSettingsFocused: Boolean = false,
     isAvatarFocused: Boolean = false,
-    showRefreshHint: Boolean = false,
-    isInTopBar: Boolean = false,
-    isRefreshRowVisible: Boolean = false,
+    isRefreshStripVisible: Boolean = false,
     showSearchIcon: Boolean = true,
     showMoviesIcon: Boolean = true,
     showSeriesIcon: Boolean = true
 ) {
-    Box(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        // Moves the bar down with the home screen, which draws the strip's text
+        RefreshStrip(visible = isRefreshStripVisible) {}
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -148,12 +149,6 @@ fun MainTopBar(
                 }
             }
         }
-
-        // Only shown when in top bar and not refreshing
-        RefreshHint(
-            visible = showRefreshHint && isInTopBar && !isRefreshRowVisible,
-            modifier = Modifier.align(Alignment.TopEnd)
-        )
     }
 }
 
@@ -221,25 +216,20 @@ internal fun BoxScope.FocusLabel(
     }
 }
 
-/** "Press UP to refresh", below the icons' labels and right of the home header text. */
+/** Space that opens above the home screen and its top bar for the refresh hint and progress. */
 @Composable
-private fun RefreshHint(visible: Boolean, modifier: Modifier = Modifier) {
+internal fun RefreshStrip(visible: Boolean, content: @Composable BoxScope.() -> Unit) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
-        modifier = modifier
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically()
     ) {
-        Text(
-            text = stringResource(id = R.string.mainScreen_pressUpToRefresh),
-            color = Color.White,
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
+        Box(
             modifier = Modifier
-                .padding(top = 92.dp, end = 16.dp)
-                .widthIn(max = 350.dp)
-                .background(Color.Black.copy(alpha = 0.75f), RoundedCornerShape(14.dp))
-                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .fillMaxWidth()
+                .height(40.dp),
+            contentAlignment = Alignment.Center,
+            content = content
         )
     }
 }

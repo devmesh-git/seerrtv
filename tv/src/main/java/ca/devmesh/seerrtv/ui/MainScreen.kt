@@ -5,12 +5,7 @@ import android.content.Context
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,6 +35,7 @@ import ca.devmesh.seerrtv.model.Request
 import ca.devmesh.seerrtv.navigation.NavigationManager
 import ca.devmesh.seerrtv.navigation.rememberNavigationManager
 import ca.devmesh.seerrtv.R
+import ca.devmesh.seerrtv.ui.components.RefreshStrip
 import ca.devmesh.seerrtv.ui.components.AuthenticationErrorHandler
 import ca.devmesh.seerrtv.ui.position.ScrollPositionManager
 import ca.devmesh.seerrtv.util.CommonUtil
@@ -61,6 +57,7 @@ import ca.devmesh.seerrtv.viewmodel.SeerrViewModel
 import coil3.ImageLoader
 import kotlin.math.min
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
@@ -319,6 +316,8 @@ fun MainScreen(
             var showRequestActionModal by mutableStateOf(false)
             var isRefreshRowVisible by mutableStateOf(false)
             var showRefreshHint by mutableStateOf(false)
+            /** Which text the refresh strip holds; kept while it closes so the text can't change. */
+            var stripShowsHint by mutableStateOf(true)
             var backPressCount by mutableIntStateOf(0)
             var ignoreKeyEvents by mutableStateOf(false)
             var enteredTopBarTime by mutableLongStateOf(0L)
@@ -376,13 +375,8 @@ fun MainScreen(
             // User just entered the top bar
             uiState.enteredTopBarTime = System.currentTimeMillis()
             uiState.hasShownRefreshHint = false
-            uiState.showRefreshHint = true
-
-            // Auto-hide the hint after 7 seconds
-            coroutineScope.launch {
-                delay(7000.milliseconds)
-                uiState.showRefreshHint = false
-            }
+            uiState.stripShowsHint = true
+            uiState.showRefreshHint = true // hidden again by the refresh hint timer
         } else if (!isInTopBar && uiState.isInTopBar) {
             // User left the top bar
             uiState.showRefreshHint = false
@@ -968,6 +962,7 @@ fun MainScreen(
         onRefresh = {
             // Handle refresh when triggered by DpadController
             uiState.showRefreshHint = false
+            uiState.stripShowsHint = false
             uiState.isRefreshRowVisible = true
 
             // Launcher: reload installed apps so new/removed apps appear. Off the main thread and
@@ -1052,8 +1047,9 @@ fun MainScreen(
     LaunchedEffect(Unit) {
         // Effect for refresh hint timer
         launch {
+            // collectLatest: leaving and coming back starts the time over
             snapshotFlow { uiState.showRefreshHint }
-                .collect { showRefreshHint ->
+                .collectLatest { showRefreshHint ->
                     if (showRefreshHint) {
                         delay(3000.milliseconds)
                         uiState.showRefreshHint = false
@@ -1732,26 +1728,19 @@ fun MainScreen(
 
         // Content: three regions – (1) Top bar in MainActivity, (2) Media details fixed height, (3) Rows fill rest
         Column(modifier = Modifier.fillMaxSize()) {
-            AnimatedVisibility(
-                visible = uiState.isRefreshRowVisible,
-                enter = slideInVertically() + expandVertically(),
-                exit = slideOutVertically() + shrinkVertically()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(60.dp)
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isRefreshing) {
-                        CircularProgressIndicator(color = Color.White)
-                    } else {
-                        Text(
-                            stringResource(id = R.string.mainScreen_refreshed),
-                            color = Color.White
-                        )
-                    }
+            RefreshStrip(visible = uiState.showRefreshHint || uiState.isRefreshRowVisible) {
+                when {
+                    uiState.stripShowsHint -> Text(
+                        stringResource(id = R.string.mainScreen_pressUpToRefresh),
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                    isRefreshing -> CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    else -> Text(stringResource(id = R.string.mainScreen_refreshed), color = Color.White)
                 }
             }
 

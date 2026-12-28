@@ -726,9 +726,6 @@ fun MediaBrowseScreen(
                         (appFocusManager.currentFocus as AppFocusState.TopBar).focus == TopBarFocus.Settings,
                 isAvatarFocused = appFocusManager.currentFocus is AppFocusState.TopBar &&
                         (appFocusManager.currentFocus as AppFocusState.TopBar).focus == TopBarFocus.Avatar,
-                showRefreshHint = false,
-                isInTopBar = appFocusManager.currentFocus is AppFocusState.TopBar,
-                isRefreshRowVisible = false,
                 showMoviesIcon = mediaType != MediaType.MOVIE,
                 showSeriesIcon = mediaType != MediaType.TV
             )
