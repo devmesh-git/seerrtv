@@ -8,9 +8,11 @@ import ca.devmesh.seerrtv.data.SeerrApiService
 import ca.devmesh.seerrtv.data.getCustomSliderMedia
 import ca.devmesh.seerrtv.data.getDiscoverSliders
 import ca.devmesh.seerrtv.data.getMovieGenreSlider
+import ca.devmesh.seerrtv.data.getMovieGenresForFilters
 import ca.devmesh.seerrtv.data.getNetworks
 import ca.devmesh.seerrtv.data.getStudios
 import ca.devmesh.seerrtv.data.getTVGenreSlider
+import ca.devmesh.seerrtv.data.getTVGenresForFilters
 import ca.devmesh.seerrtv.data.getWatchlist
 import ca.devmesh.seerrtv.util.SharedPreferencesUtil
 import ca.devmesh.seerrtv.viewmodel.SeerrViewModel.Companion.TAG
@@ -18,6 +20,9 @@ import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -42,6 +47,7 @@ fun SeerrViewModel.loadAllCategories() {
                 try {
                     // Fetch server sliders first so custom rows are known before rendering
                     launch { loadDiscoverSliders() }
+                    launch { loadGenreNames() }
                     launch { refreshWatchlistMembership() }
 
                     // Load categories in the specified order
@@ -101,6 +107,18 @@ fun SeerrViewModel.loadAllCategories() {
             Log.d("SeerrTV", "Skipping loadAllCategories - data already loaded")
         }
     }
+}
+
+/** On failure the previous names stay: the home header then just leaves unknown genres out. */
+private suspend fun SeerrViewModel.loadGenreNames() = coroutineScope {
+    val lists = listOf(
+        async { apiService.getMovieGenresForFilters(context) },
+        async { apiService.getTVGenresForFilters(context) }
+    ).awaitAll()
+    val names = lists.filterIsInstance<ApiResult.Success<List<SeerrApiService.GenreResponse>>>()
+        .flatMap { it.data }
+        .associate { it.id to it.name }
+    if (names.isNotEmpty()) _genreNames.value += names
 }
 
 private suspend fun SeerrViewModel.loadDiscoverSliders() {
@@ -221,6 +239,7 @@ fun SeerrViewModel.refreshAllCategories() {
                 // First, refresh the list of discover sliders from the server so any
                 // new/removed/reordered sliders are reflected before we reload data.
                 loadDiscoverSliders()
+                launch { loadGenreNames() }
                 launch { refreshWatchlistMembership() }
 
                 // Clear all loading states

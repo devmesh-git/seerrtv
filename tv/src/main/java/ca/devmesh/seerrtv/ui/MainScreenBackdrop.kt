@@ -12,8 +12,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ca.devmesh.seerrtv.BuildConfig
 import ca.devmesh.seerrtv.R
 import ca.devmesh.seerrtv.model.Media
@@ -21,6 +26,7 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -107,8 +113,27 @@ internal val BackdropScrim = Brush.verticalGradient(
     endY = Float.POSITIVE_INFINITY
 )
 
+private val HeaderSecondary = Color(0xFFD1D5DB)
+
+/** Darkens the left side behind the header text; gone before the middle of the artwork. */
+internal val HeaderScrim = Brush.horizontalGradient(
+    0f to Color(0xFF121827).copy(alpha = 0.9f),
+    0.4f to Color(0xFF121827).copy(alpha = 0.75f),
+    0.68f to Color(0xFF121827).copy(alpha = 0f)
+)
+
+internal fun headerYear(media: Media): String? =
+    (if (media.mediaType == "movie") media.releaseDate else media.firstAirDate)
+        ?.take(4)?.takeIf { it.length == 4 }
+
+/** "Drama, Mystery  |  TMDB 78%", leaving out whatever is unknown. */
+internal fun headerFacts(media: Media, genreNames: Map<Int, String>): String = listOfNotNull(
+    media.genreIds.orEmpty().mapNotNull(genreNames::get).joinToString(", ").ifEmpty { null },
+    media.voteAverage?.takeIf { it > 0 }?.let { "TMDB ${(it * 10).roundToInt()}%" }
+).joinToString("  |  ")
+
 @Composable
-fun MediaDetailsArea(media: Media?, forceUpdate: Int = 0) {
+fun MediaDetailsArea(media: Media?, genreNames: Map<Int, String>, forceUpdate: Int = 0) {
     // Cache media ID for key comparison to minimize recompositions
     val mediaId = media?.id
 
@@ -150,18 +175,17 @@ fun MediaDetailsArea(media: Media?, forceUpdate: Int = 0) {
             Modifier
                 .fillMaxWidth()
                 .height(MEDIA_DETAILS_AREA_HEIGHT)
-                .padding(start = 8.dp, top = 24.dp, bottom = 16.dp, end = 0.dp)
+                .padding(start = HOME_TEXT_START, top = 16.dp)
         }
 
         // Create a stable column modifier that doesn't use align
         val columnModifier = remember {
-            Modifier.fillMaxWidth()
+            Modifier.width(540.dp)
         }
 
         Box(modifier = boxModifier) {
             Column(
                 modifier = columnModifier
-                    .padding(top = 8.dp)
                     .then(Modifier.align(Alignment.TopStart))
             ) {
                 if (isSpecialCategory) {
@@ -174,21 +198,46 @@ fun MediaDetailsArea(media: Media?, forceUpdate: Int = 0) {
                         overflow = TextOverflow.Ellipsis
                     )
                 } else {
-                    // For regular media, show title and overview as before
+                    val year = media?.let(::headerYear)
+                    val facts = media?.let { headerFacts(it, genreNames) }.orEmpty()
+                    var titleLines by remember { mutableIntStateOf(1) }
                     Text(
-                        text = displayTitle,
-                        style = MaterialTheme.typography.headlineMedium,
+                        text = buildAnnotatedString {
+                            append(displayTitle)
+                            if (year != null) {
+                                withStyle(
+                                    SpanStyle(HeaderSecondary, fontSize = 18.sp, fontWeight = FontWeight.Normal)
+                                ) { append(" ($year)") }
+                            }
+                        },
+                        fontSize = 28.sp,
+                        lineHeight = 34.sp,
+                        fontWeight = FontWeight.Bold,
                         color = Color.White,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { titleLines = it.lineCount }
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    if (facts.isNotEmpty()) {
+                        Text(
+                            text = facts,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            color = HeaderSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 1.dp)
+                        )
+                    }
                     Text(
                         text = media?.overview ?: "",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        color = Color(0xFFF3F4F6),
+                        // The header height is fixed, so a second title line costs overview lines
+                        maxLines = if (titleLines > 1) 1 else 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }

@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ca.devmesh.seerrtv.R
 import ca.devmesh.seerrtv.model.AvatarColor
@@ -188,14 +189,16 @@ private fun TopBarIcon(
 }
 
 /**
- * Pill label drawn just below a 48dp top bar item. It is laid out outside the item's bounds
- * so showing it never shifts the other icons in the row.
+ * Pill label drawn just below an icon-only item: [topOffset] is the item's height plus a small gap
+ * (a top bar item is 48dp). It is laid out outside the item's bounds so showing it never shifts
+ * the other icons in the row.
  */
 @Composable
-private fun BoxScope.FocusLabel(
+internal fun BoxScope.FocusLabel(
     text: String,
     visible: Boolean,
-    alignment: Alignment = Alignment.TopCenter
+    alignment: Alignment = Alignment.TopCenter,
+    topOffset: Dp = 52.dp
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -204,7 +207,7 @@ private fun BoxScope.FocusLabel(
         modifier = Modifier
             .matchParentSize()
             .wrapContentSize(alignment, unbounded = true)
-            .offset(y = 52.dp)
+            .offset(y = topOffset)
     ) {
         Text(
             text = text,

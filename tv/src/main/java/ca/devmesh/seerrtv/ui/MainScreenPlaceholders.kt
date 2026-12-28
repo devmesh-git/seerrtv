@@ -39,9 +39,10 @@ fun CategoryPlaceholder(category: MediaCategory, context: Context) {
         // Explicitly show the category title in the placeholder
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp)
+            modifier = Modifier.padding(start = HOME_TEXT_START - 8.dp, end = 16.dp, bottom = 15.dp)
         )
 
         Box(modifier = Modifier.height(200.dp)) { MediaRowPlaceholder() }

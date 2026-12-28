@@ -210,6 +210,10 @@
     <string name="mediaDetails_similarMovies">类似电影</string>
     <string name="mediaDetails_similarSeries">类似剧集</string>
     <string name="mediaDetails_tvSeries">电视剧</string>
+    <string name="mediaDetails_overview">简介</string>
+    <plurals name="mediaDetails_seasonCount">
+        <item quantity="other">%d 季</item>
+    </plurals>
     <string name="mediaDetails_unknownDuration">未知</string>
     <string name="mediaDetails_unknownError">未知错误</string>
     <string name="mediaDetails_unknownTitle">未知标题</string>

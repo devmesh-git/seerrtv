@@ -47,7 +47,11 @@ private suspend fun SeerrViewModel.fetchCardMetadata(mediaType: String, tmdbId: 
                             originalTitle = d.originalTitle,
                             overview = d.overview,
                             posterPath = d.posterPath,
-                            backdropPath = d.backdropPath
+                            backdropPath = d.backdropPath,
+                            genreIds = d.genres.map { it.id },
+                            releaseDate = d.releaseDate,
+                            firstAirDate = d.firstAirDate,
+                            voteAverage = d.voteAverage
                         ).also { cardMetadataStore.put(key, it) }
                     }
                 } finally {
@@ -154,7 +158,11 @@ internal suspend fun SeerrViewModel.fetchRecentlyAdded(forceRefresh: Boolean): A
                                     name = meta.name ?: "",
                                     posterPath = meta.posterPath ?: "",
                                     backdropPath = meta.backdropPath ?: "",
-                                    overview = meta.overview
+                                    overview = meta.overview,
+                                    genreIds = meta.genreIds,
+                                    releaseDate = meta.releaseDate,
+                                    firstAirDate = meta.firstAirDate,
+                                    voteAverage = meta.voteAverage
                                 )
                             } else {
                                 media
@@ -225,6 +233,10 @@ internal suspend fun SeerrViewModel.fetchRecentRequests(forceRefresh: Boolean): 
                                     originalTitle = meta.originalTitle ?: "",
                                     name = meta.name ?: "",
                                     overview = meta.overview,
+                                    genreIds = meta.genreIds,
+                                    releaseDate = meta.releaseDate,
+                                    firstAirDate = meta.firstAirDate,
+                                    voteAverage = meta.voteAverage,
                                     posterPath = meta.posterPath ?: "",
                                     backdropPath = meta.backdropPath ?: "",
                                     mediaInfo = request.media.copy(

@@ -22,6 +22,7 @@ data class MediaDetails(
     val tagline: String?,
     val releaseDate: String? = null, // For movies
     val releases: Results? = null,
+    val contentRatings: ContentRatings? = null, // For TV shows
     val firstAirDate: String? = null, // For TV shows
     val runtime: Int? = null, // For movies
     val episodeRunTime: List<Int>? = null, // For TV shows
@@ -75,6 +76,15 @@ data class CreatedBy(
 @Serializable
 data class Results(
     val results: List<ReleaseResults>? = null,
+)
+
+@Serializable
+data class ContentRatings(val results: List<TvRating> = emptyList())
+
+@Serializable
+data class TvRating(
+    val iso_3166_1: String = "",
+    val rating: String = ""
 )
 
 @Serializable

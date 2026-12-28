@@ -64,7 +64,6 @@ class MediaDetailsStateManager(private val appFocusManager: AppFocusManager) {
 
     // UI state
     var isCompositionReady by mutableStateOf(false)
-    var isFullOverviewShown by mutableStateOf(false)
     var isNavigating by mutableStateOf(false)
     var isDisposed by mutableStateOf(false)
 
@@ -73,7 +72,6 @@ class MediaDetailsStateManager(private val appFocusManager: AppFocusManager) {
     var showedRequestModal by mutableStateOf(false)
 
     // Content visibility states
-    var hasReadMoreButton by mutableStateOf(false)
     var hasCast by mutableStateOf(false)
     var hasCrew by mutableStateOf(false)
     var hasTags by mutableStateOf(false)

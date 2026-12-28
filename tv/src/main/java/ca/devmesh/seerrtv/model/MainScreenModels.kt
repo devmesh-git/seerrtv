@@ -22,6 +22,7 @@ data class Media(
     val externalServiceId4k: Int? = null,
     val externalServiceSlug: String? = null,
     val externalServiceSlug4k: String? = null,
+    val firstAirDate: String? = null,
     val genreIds: List<Int>? = null,
     val id: Int,
     val imdbId: String? = null,

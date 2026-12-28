@@ -298,8 +298,10 @@ fun CustomSliderSection(
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.padding(bottom = 8.dp)
+            // The list already insets rows by 8dp
+            modifier = Modifier.padding(start = HOME_TEXT_START - 8.dp, bottom = 15.dp)
         )
 
         Box(modifier = Modifier.height(210.dp)) {

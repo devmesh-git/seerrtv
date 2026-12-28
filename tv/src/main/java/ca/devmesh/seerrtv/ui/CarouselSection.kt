@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ca.devmesh.seerrtv.BuildConfig
 import ca.devmesh.seerrtv.data.ApiResult
@@ -60,8 +61,10 @@ fun CarouselSection(
         Text(
             text = context.getString(category.titleResId),
             style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.padding(bottom = 8.dp)
+            // The list already insets rows by 8dp
+            modifier = Modifier.padding(start = HOME_TEXT_START - 8.dp, bottom = 15.dp)
         )
 
         if (isCategoryCardType) {

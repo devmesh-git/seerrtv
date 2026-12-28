@@ -82,7 +82,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 
 // Layout constants for main screen (single source of truth for row alignment and heights)
 internal val MEDIA_DETAILS_AREA_HEIGHT = 150.dp
-internal val ROW_SCROLL_ANCHOR = 100.dp
+internal val ROW_SCROLL_ANCHOR = 93.dp
+/** Left edge of the first poster; the header and row titles line up with it. */
+internal val HOME_TEXT_START = 29.dp
 
 // Ordered list of categories is now derived dynamically from user preferences
 
@@ -1727,7 +1729,7 @@ fun MainScreen(
             label = ""
         ) { media -> MediaBackdrop(context, media, imageLoader) }
         // Drawn once over the crossfade rather than inside each backdrop layer.
-        Box(modifier = Modifier.fillMaxSize().background(BackdropScrim))
+        Box(modifier = Modifier.fillMaxSize().background(BackdropScrim).background(HeaderScrim))
 
         // Content: three regions – (1) Top bar in MainActivity, (2) Media details fixed height, (3) Rows fill rest
         Column(modifier = Modifier.fillMaxSize()) {
@@ -1797,7 +1799,8 @@ fun MainScreen(
             Box(modifier = Modifier.height(MEDIA_DETAILS_AREA_HEIGHT)) {
                 val showMediaDetails = !(BuildConfig.IS_LAUNCHER_BUILD && isOnAppsRow)
                 if (showMediaDetails) {
-                    MediaDetailsArea(mediaToDisplay, forceDetailsUpdate.intValue)
+                    val genreNames by viewModel.genreNames.collectAsState()
+                    MediaDetailsArea(mediaToDisplay, genreNames, forceDetailsUpdate.intValue)
                 }
             }
 

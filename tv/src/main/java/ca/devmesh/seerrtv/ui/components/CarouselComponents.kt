@@ -63,6 +63,7 @@ fun FlexibleTagLayout(
             }
 
             val maxWidth = constraints.maxWidth
+            val gap = 8.dp.roundToPx()
             var totalHeight = 0
             var rowHeight = 0
             val leftmostTags = mutableListOf(0)
@@ -71,12 +72,12 @@ fun FlexibleTagLayout(
             placeables.forEachIndexed { index, placeable ->
                 if (x + placeable.width > maxWidth) {
                     x = 0
-                    totalHeight += rowHeight + 8 // 8.dp vertical spacing
+                    totalHeight += rowHeight + gap
                     rowHeight = 0
                     leftmostTags.add(index)
                 }
 
-                x += placeable.width + 8 // 8.dp horizontal spacing
+                x += placeable.width + gap
                 rowHeight = maxOf(rowHeight, placeable.height)
             }
 
@@ -90,14 +91,13 @@ fun FlexibleTagLayout(
                 placeables.forEachIndexed { index, placeable ->
                     if (x + placeable.width > maxWidth) {
                         x = 0
-                        y += rowHeight + 8
+                        y += rowHeight + gap
                         rowHeight = 0
-                        leftmostTags.add(index)
                     }
 
                     placeable.place(x, y)
                     tagPositions.add(Pair(index, y.toFloat()))
-                    x += placeable.width + 8
+                    x += placeable.width + gap
                     rowHeight = maxOf(rowHeight, placeable.height)
                 }
 
@@ -115,16 +115,10 @@ fun TagItem(
 ) {
     Box(
         modifier = Modifier
-            .border(
-                width = if (isSelected) 2.dp else 0.dp,
-                color = if (isSelected) Color.White else Color.Transparent,
-                shape = RoundedCornerShape(16.dp)
-            )
-            .background(
-                color = Color(0xFF2A2F3A),
-                shape = RoundedCornerShape(16.dp)
-            )
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .focusRing(isSelected, 16.dp)
+            .background(Color(0xFF1F2937), RoundedCornerShape(16.dp))
+            .border(1.dp, Color(0xFF4B5563), RoundedCornerShape(16.dp))
+            .padding(horizontal = 11.dp, vertical = 6.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -262,7 +256,8 @@ fun SimilarMediaCarousel(
 
     LazyRow(
         state = listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+        // Cards have 5dp of their own padding
+        contentPadding = PaddingValues(start = DETAILS_START - 5.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         itemsIndexed(similarMedia, key = { index, _ -> similarKeys[index] }) { index, media ->

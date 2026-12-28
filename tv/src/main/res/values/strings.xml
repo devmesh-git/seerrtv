@@ -216,6 +216,11 @@
     <string name="mediaDetails_similarMovies">Similar Movies</string>
     <string name="mediaDetails_similarSeries">Similar Series</string>
     <string name="mediaDetails_tvSeries">TV Series</string>
+    <string name="mediaDetails_overview">Overview</string>
+    <plurals name="mediaDetails_seasonCount">
+        <item quantity="one">%d Season</item>
+        <item quantity="other">%d Seasons</item>
+    </plurals>
     <string name="mediaDetails_unknownDuration">Unknown</string>
     <string name="mediaDetails_unknownError">Unknown error</string>
     <string name="mediaDetails_unknownTitle">Unknown Title</string>

@@ -1,261 +1,133 @@
 package ca.devmesh.seerrtv.ui.components
 
-import android.content.Context
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.devmesh.seerrtv.R
 import ca.devmesh.seerrtv.model.MediaDetails
-import ca.devmesh.seerrtv.util.uiTruncateForDisplay
 import ca.devmesh.seerrtv.model.MediaType
+import ca.devmesh.seerrtv.util.uiTruncateForDisplay
 
+private val SecondaryText = Color(0xFFD1D5DB)
+
+/** Status pills, title with year and the "TV-14 | 3 Seasons | Drama" line, above the buttons. */
 @Composable
-fun OverviewSection(
+fun MediaDetailsTitle(
     media: MediaDetails,
-    isOverviewFocused: Boolean,
-    isFullOverviewShown: Boolean,
-    isReadMoreFocused: Boolean,
-    onToggleFullOverview: (Boolean) -> Unit,
-    statusInfo: MediaStatusInfo? = null,
-    showFourKStatus: Boolean = true,
-    currentFocusArea: Int,
-    context: Context
+    statusInfo: MediaStatusInfo?,
+    showFourKStatus: Boolean
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp)
-    ) {
-        // Dual status badges and issue button above title (like Jellyseerr)
-        statusInfo?.let { info ->
-            if (info.hasRegularRequest || (showFourKStatus && info.hasFourKRequest) || info.isAvailable || info.isPartiallyAvailable) {
-                Row(
-                    modifier = Modifier.padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RequestStatus.DualMediaStatus(
-                        regularRequest = info.regularRequest,
-                        fourKRequest = if (showFourKStatus) info.fourKRequest else null,
-                        regularStatus = media.mediaInfo?.status,
-                        fourKStatus = if (showFourKStatus) media.mediaInfo?.status4k else null,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    
-                    // Issue button only shown when media is available or partially available
-                    if (info.isAvailable || info.isPartiallyAvailable) {
-                        ActionIssueInlineButton(
-                            isFocused = (currentFocusArea == 17), // FocusArea.ISSUE
-                            hasIssues = !media.mediaInfo?.issues.isNullOrEmpty(),
-                            context = context
-                        )
-                    }
+    statusInfo?.let { info ->
+        if (info.hasRegularRequest || (showFourKStatus && info.hasFourKRequest) || info.isAvailable || info.isPartiallyAvailable) {
+            RequestStatus.DualMediaStatus(
+                modifier = Modifier.padding(bottom = 6.dp),
+                regularRequest = info.regularRequest,
+                fourKRequest = if (showFourKStatus) info.fourKRequest else null,
+                regularStatus = media.mediaInfo?.status,
+                fourKStatus = if (showFourKStatus) media.mediaInfo?.status4k else null,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                outlined = true
+            )
+        }
+    }
+
+    val year = when (media.mediaType) {
+        MediaType.MOVIE -> media.releaseDate
+        MediaType.TV -> media.firstAirDate
+        else -> null
+    }?.take(4)?.takeIf { it.length == 4 }
+    val title = media.name ?: media.title ?: stringResource(R.string.mediaDetails_unknownTitle)
+    Text(
+        text = buildAnnotatedString {
+            append(title)
+            if (year != null) {
+                withStyle(SpanStyle(SecondaryText, fontSize = 20.sp, fontWeight = FontWeight.Normal)) {
+                    append(" ($year)")
                 }
             }
-        }
+        },
+        color = Color.White,
+        fontSize = 32.sp,
+        lineHeight = 40.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis
+    )
 
-        val baseTitle = media.name ?: media.title ?: stringResource(R.string.mediaDetails_unknownTitle)
-        val year = when (media.mediaType) {
-            MediaType.MOVIE -> media.releaseDate?.take(4)
-            MediaType.TV -> media.firstAirDate?.take(4)
-            else -> null
-        }
-
-        // Debug logging for year extraction
-        android.util.Log.d("MediaDetails", "Title: $baseTitle")
-        android.util.Log.d("MediaDetails", "MediaType: ${media.mediaType}")
-        android.util.Log.d("MediaDetails", "ReleaseDate: ${media.releaseDate}")
-        android.util.Log.d("MediaDetails", "FirstAirDate: ${media.firstAirDate}")
-        android.util.Log.d("MediaDetails", "Extracted Year: $year")
-        android.util.Log.d("MediaDetails", "Year is null: ${year == null}")
-        android.util.Log.d("MediaDetails", "Year is empty: ${year?.isEmpty()}")
-
-        // Title + year in a Row: weight(1f) + widthIn(min=0) so the title gets the remaining width
-        // and wraps; without this, intrinsic single-line width fights the 0.65f flex column and the
-        // text can collapse to a narrow strip (one character per line) beside the info panel.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .alpha(if (isOverviewFocused) 1f else 0.9f)
-        ) {
-            Text(
-                text = baseTitle,
-                modifier = Modifier
-                    .weight(1f)
-                    .widthIn(min = 0.dp),
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-            )
-            if (year != null && year.isNotEmpty()) {
-                android.util.Log.d("MediaDetails", "Displaying year: ($year)")
-                Text(
-                    text = " ($year)",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = MaterialTheme.typography.headlineMedium.fontSize * 0.7f
-                    ),
-                    modifier = Modifier.offset(y = 2.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
+    val attributes = listOfNotNull(
+        certification(media),
         when (media.mediaType) {
-            MediaType.MOVIE -> MovieMetadata(media)
-            MediaType.TV -> TVSeriesMetadata(media)
-            else -> {
-                // Handle case where type is not set or unknown
-                Text(
-                    text = stringResource(id = R.string.mediaDetails_unknownType),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = Color.White,
-                        fontWeight = FontWeight.Medium
-                    )
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        val truncatedOverview = if (!isFullOverviewShown) {
-            val firstBreakAfter300 = media.overview.indexOf("\n\n", 300)
-            if (firstBreakAfter300 != -1) {
-                media.overview.substring(0, firstBreakAfter300) + "..."
-            } else if (media.overview.length > 500) {
-                media.overview.take(500) + "..."
-            } else {
-                media.overview
-            }
-        } else {
-            // Cap even in "full" mode — extremely long overviews can ANR during emoji/text layout on TV
-            media.overview.uiTruncateForDisplay(4000)
-        }
-
-        val hasHiddenText = truncatedOverview != media.overview
-
+            MediaType.TV -> media.numberOfSeasons?.takeIf { it > 0 }
+                ?.let { pluralStringResource(R.plurals.mediaDetails_seasonCount, it, it) }
+            MediaType.MOVIE -> media.runtime?.takeIf { it > 0 }
+                ?.let { "$it ${stringResource(R.string.mediaDetails_minutes)}" }
+            null -> stringResource(R.string.mediaDetails_unknownType)
+        },
+        media.genres.joinToString(", ") { it.name }.ifEmpty { null }
+    ).joinToString("  |  ")
+    if (attributes.isNotEmpty()) {
         Text(
-            text = truncatedOverview,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = Color.White,
-                fontWeight = FontWeight.Medium
-            ),
-            modifier = Modifier.alpha(if (isOverviewFocused) 1f else 0.8f),
-            maxLines = if (isFullOverviewShown) 32 else 14,
+            text = attributes,
+            color = SecondaryText,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
 
-        if (hasHiddenText || isFullOverviewShown) {
-            Spacer(modifier = Modifier.height(8.dp))
+/** Tagline and overview, below the poster. */
+@Composable
+fun OverviewSection(media: MediaDetails) {
+    Column {
+        media.tagline?.takeIf { it.isNotBlank() }?.let { tagline ->
             Text(
-                text = if (isFullOverviewShown) stringResource(id = R.string.common_readLess) else stringResource(
-                    id = R.string.common_readMore
-                ),
-                color = if (isReadMoreFocused) Color.White else Color.LightGray,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .clickable { onToggleFullOverview(!isFullOverviewShown) }
+                text = tagline,
+                color = Color(0xFF9CA3AF),
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                fontStyle = FontStyle.Italic,
+                modifier = Modifier.padding(bottom = 7.dp)
+            )
+        }
+        if (media.overview.isNotBlank()) {
+            Text(
+                text = stringResource(R.string.mediaDetails_overview),
+                color = Color.White,
+                fontSize = 18.sp,
+                lineHeight = 24.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                // Capped: extremely long overviews can ANR during emoji/text layout on TV
+                text = media.overview.uiTruncateForDisplay(4000),
+                color = Color(0xFFE5E7EB),
+                fontSize = 14.sp,
+                lineHeight = 21.sp,
+                modifier = Modifier.padding(top = 3.dp)
             )
         }
     }
 }
 
-@Composable
-fun MovieMetadata(media: MediaDetails) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CertificationBox(certification = getMovieCertification(media))
-
-        Text(
-            text = "${media.runtime ?: stringResource(id = R.string.mediaDetails_unknownDuration)} ${
-                stringResource(
-                    id = R.string.mediaDetails_minutes
-                )
-            } | ${media.genres.joinToString(", ") { it.name }}",
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = Color.White,
-                fontWeight = FontWeight.Medium
-            )
-        )
-    }
-}
-
-@Composable
-fun TVSeriesMetadata(media: MediaDetails) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "${stringResource(id = R.string.mediaDetails_tvSeries)} | ${
-                media.genres.joinToString(
-                    ", "
-                ) { it.name }
-            }",
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = Color.White,
-                fontWeight = FontWeight.Medium
-            )
-        )
-    }
-}
-
-@Composable
-fun CertificationBox(certification: String) {
-    if (certification == "N/A") return
-    Box(
-        modifier = Modifier
-            .border(
-                width = 1.dp,
-                color = Color.White,
-                shape = RoundedCornerShape(4.dp)
-            )
-            .padding(horizontal = 6.dp, vertical = 0.dp)
-    ) {
-        Text(
-            text = certification,
-            color = Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium
-        )
-    }
-    Text(text = "|")
-}
-
-private fun getMovieCertification(mediaDetails: MediaDetails): String {
-    var certification = mediaDetails.releases?.results?.find { it.iso_3166_1 == "US" }
-        ?.releaseDates?.firstOrNull()?.certification ?: "N/A"
-    if (certification == "") {
-        certification = "N/A"
-    }
-    return certification
-}
+/** US age rating, as on the web app; null when there is none. */
+internal fun certification(media: MediaDetails): String? = when (media.mediaType) {
+    MediaType.TV -> media.contentRatings?.results?.find { it.iso_3166_1 == "US" }?.rating
+    else -> media.releases?.results?.find { it.iso_3166_1 == "US" }
+        ?.releaseDates?.firstOrNull { it.certification.isNotBlank() }?.certification
+}?.ifBlank { null }
