@@ -247,7 +247,9 @@ object SharedPreferencesUtil {
     }
 
     /**
-     * After API validation succeeds, append a new profile with [config] and make it active.
+     * After API validation succeeds, append a new profile with [config] and make it active. If the
+     * same user on the same server is already saved, that profile is updated instead, keeping its
+     * PIN and settings.
      * Updates legacy global prefs to match (same as [saveConfig]).
      * Clears the pending-new-profile flag when done.
      */
@@ -261,6 +263,16 @@ object SharedPreferencesUtil {
         }
 
         val normalizedHostname = normalizeHostname(config.hostname, stripPort = false)
+        val serverUserId = getSavedUserId(context)
+        val existing = findProfileForServerUser(profiles, normalizedHostname, serverUserId)
+        if (existing != null) {
+            setActiveProfileId(context, existing.id)
+            saveConfig(context, config, true)
+            setSkipProfileSelectionOnce(context, true)
+            clearPendingNewProfileCreation(context)
+            return
+        }
+
         val normalizedJellyfinHostname = normalizeHostname(config.jellyfinHostname, stripPort = true)
         persistGlobalApiConfigSnapshot(
             context,
@@ -313,6 +325,7 @@ object SharedPreferencesUtil {
             // [resolveIdentitySyncTargetProfileId]), so the new profile takes the avatar from the
             // auth/me values saved moments ago rather than inheriting the global fallback.
             remoteAvatarUrl = getRemoteAvatarUrl(context),
+            serverUserId = serverUserId,
             pinHash = "",
             config = embeddedConfig,
             settings = profileSettings
@@ -425,6 +438,9 @@ object SharedPreferencesUtil {
                             name = nameCandidate,
                             email = emailCandidate,
                             avatarInitials = resolvedInitials,
+                            // Backing out of setup re-saves the same sign-in after the user info was cleared.
+                            serverUserId = getSavedUserId(context)
+                                ?: profile.serverUserId.takeIf { profile.config.hasSameSignIn(embeddedConfig) },
                             config = embeddedConfig,
                             updatedAt = System.currentTimeMillis()
                         )
@@ -451,6 +467,7 @@ object SharedPreferencesUtil {
                 email = emailCandidate,
                 avatarInitials = initials,
                 avatarColor = AvatarColor.PURPLE.key,
+                serverUserId = getSavedUserId(context),
                 pinHash = "",
                 config = embeddedConfig,
                 settings = ProfileSettings(
@@ -657,6 +674,22 @@ object SharedPreferencesUtil {
         activeId: String?,
         pendingNewProfileCreation: Boolean
     ): String? = if (pendingNewProfileCreation) null else resolveSettingsTargetProfileId(profiles, activeId)
+
+    /**
+     * The saved profile for [serverUserId] on [hostname], or null. The protocol is ignored, so moving
+     * a server to HTTPS still matches. Names are never compared: two people can share one, and a
+     * wrong match would overwrite someone's sign-in.
+     */
+    internal fun findProfileForServerUser(
+        profiles: List<UserProfile>,
+        hostname: String,
+        serverUserId: Int?
+    ): UserProfile? = if (serverUserId == null) null else profiles.firstOrNull {
+        it.serverUserId == serverUserId && it.config.hostname.equals(hostname, ignoreCase = true)
+    }
+
+    private fun SeerrConfig.hasSameSignIn(other: SeerrConfig): Boolean =
+        copy(isSubmitted = other.isSubmitted, createdAt = other.createdAt) == other
 
     fun updateActiveProfileAvatarColor(context: Context, colorKey: String): Boolean {
         val profiles = getProfiles(context)
@@ -1101,7 +1134,7 @@ object SharedPreferencesUtil {
             putInt(KEY_USER_PERMISSIONS, permissions)
             putString(KEY_USER_REMOTE_AVATAR, remoteAvatarUrl.orEmpty())
         }
-        syncActiveProfileWithServerUser(context, displayName, remoteAvatarUrl)
+        syncActiveProfileWithServerUser(context, userId, displayName, remoteAvatarUrl)
     }
 
     fun getRemoteAvatarUrl(context: Context): String? {
@@ -1204,6 +1237,7 @@ object SharedPreferencesUtil {
      */
     private fun syncActiveProfileWithServerUser(
         context: Context,
+        userId: Int,
         displayName: String,
         remoteAvatarUrl: String?
     ) {
@@ -1241,6 +1275,7 @@ object SharedPreferencesUtil {
                     name = trimmed,
                     avatarInitials = resolvedInitials,
                     remoteAvatarUrl = remoteAvatarUrl,
+                    serverUserId = userId,
                     updatedAt = System.currentTimeMillis()
                 )
             } else p

@@ -32,6 +32,16 @@
 
 - **Verified** – On the same emulator, signing in as a local user to a test server that enforces CSRF tokens. Automated tests cover the setting on, the setting off and a wrong password.
 
+### Adding the same profile twice
+
+- **Symptom** – Using "Add profile" to sign in as someone already on the list added a second, identical profile.
+
+- **Cause** – SeerrTV always added a new entry and never checked whether that person on that server was already saved.
+
+- **Fix** – SeerrTV now updates the saved profile and switches to it, keeping its PIN and settings. Different people, and the same person on different servers, still get their own profiles. Duplicates that already exist are not removed; delete the extra one under User profiles.
+
+- **Verified** – On a Google TV emulator: adding the same test user twice keeps one profile, also after backing out of setup in between, and a user with the same ID on another server gets a separate one.
+
 ### Security: Plex sign-in details were written to the device log
 
 - **Symptom** – Signing in with Plex wrote Plex's replies, including the account token, to the Android system log. Other apps cannot normally read that log, but a computer connected for debugging can, and it can be included in a bug report.
