@@ -52,6 +52,16 @@
 
 - **Verified** – On a Google TV emulator: switching between user 1 on one server and user 1 on another replaced every row with the new server's titles, when switching, adding a profile, and choosing another after deleting one.
 
+### Fixed: Certificate error when the server moved to HTTPS while the app was open
+
+- **Symptom** – If the server started using a self-signed certificate while SeerrTV was open, for example after its `http://` address began redirecting to `https://`, opening a title showed a technical error. The question whether to trust the certificate appeared only after restarting the app.
+
+- **Root cause** – The app asked about untrusted certificates only while starting and during setup.
+
+- **Fix** – It now asks as soon as your server presents an untrusted certificate, on any screen. After **Trust and continue**, SeerrTV signs in again and reloads. After **Cancel**, it asks again when you open another screen.
+
+- **Verified** – On a TV-sized Android emulator, with an `http://` server that began redirecting to `https://` while the app was open: trust, Cancel and Back all work, and titles load after trusting.
+
 ### Security: Plex sign-in details were written to the device log
 
 - **Symptom** – Signing in with Plex wrote Plex's replies, including the account token, to the Android system log. Other apps cannot normally read that log, but a computer connected for debugging can, and it can be included in a bug report.

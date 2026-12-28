@@ -44,6 +44,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.lifecycle.Lifecycle
@@ -69,6 +71,7 @@ import ca.devmesh.seerrtv.ui.SplashScreen
 import ca.devmesh.seerrtv.ui.UserProfileSelectionScreen
 import ca.devmesh.seerrtv.ui.UserProfilesManagementScreen
 import ca.devmesh.seerrtv.ui.components.AuthenticationErrorHandler
+import ca.devmesh.seerrtv.ui.components.UntrustedCertificateDialog
 import ca.devmesh.seerrtv.ui.components.MainTopBar
 import ca.devmesh.seerrtv.ui.focus.rememberAppFocusManager
 import ca.devmesh.seerrtv.ui.focus.AppFocusState
@@ -261,6 +264,10 @@ class MainActivity : AppCompatActivity() {
     private var showConnectionErrorDialog by mutableStateOf(false)
     /** Set when the server's certificate failed the checks; the error dialog then offers to trust it. */
     private var untrustedCertificate by mutableStateOf<ServerCertificateTrust.Untrusted?>(null)
+    /** Set when the server starts showing an untrusted certificate while the app is already open. */
+    private var certificateRejectedWhileOpen by mutableStateOf<ServerCertificateTrust.Untrusted?>(null)
+    /** The certificate the user chose not to trust; not asked about again until another screen opens. */
+    private var declinedCertificate: ServerCertificateTrust.Untrusted? = null
     /** Set when the server couldn't be reached at all, so the dialog says so instead of blaming credentials. */
     private var connectionFailed by mutableStateOf(false)
     private var isAuthError by mutableStateOf(false)
@@ -743,6 +750,7 @@ class MainActivity : AppCompatActivity() {
                     NavController.OnDestinationChangedListener { _, destination, _ ->
                         val base = baseRoute(destination.route)
                         currentRouteForValidation = base
+                        declinedCertificate = null
                         if (previousBaseRoute == "config" && base != "config" &&
                             SharedPreferencesUtil.isPendingNewProfileCreation(this@MainActivity)
                         ) {
@@ -938,6 +946,49 @@ class MainActivity : AppCompatActivity() {
                                     }
                                 }
                             )
+
+                            // Splash and setup ask about certificates themselves; this covers the rest.
+                            LaunchedEffect(Unit) {
+                                ServerCertificateTrust.rejections.collect { rejected ->
+                                    if (!showSplash &&
+                                        currentRouteForValidation !in listOf("splash", "config") &&
+                                        rejected.host.equals(apiService.serverHost, ignoreCase = true) &&
+                                        rejected != declinedCertificate &&
+                                        // A request that failed just before the user pressed Trust.
+                                        !ServerCertificateTrust.isTrusted(rejected.host, rejected.certificate)
+                                    ) {
+                                        certificateRejectedWhileOpen = rejected
+                                    }
+                                }
+                            }
+                            certificateRejectedWhileOpen?.let { rejected ->
+                                val decline = {
+                                    declinedCertificate = rejected
+                                    certificateRejectedWhileOpen = null
+                                }
+                                // Its own window, so focus returns to the screen below when it closes.
+                                Dialog(
+                                    onDismissRequest = decline,
+                                    properties = DialogProperties(usePlatformDefaultWidth = false)
+                                ) {
+                                    UntrustedCertificateDialog(
+                                        untrusted = rejected,
+                                        onTrust = {
+                                            ServerCertificateTrust.trust(this@MainActivity, it)
+                                            certificateRejectedWhileOpen = null
+                                            // Sign in again through splash, as a profile switch does,
+                                            // so everything that failed to load is loaded again.
+                                            sharedViewModel.setNeedsRefresh(true)
+                                            SharedPreferencesUtil.setSkipProfileSelectionOnce(this@MainActivity, true)
+                                            SharedPreferencesUtil.setForceSplashResetOnNext(this@MainActivity, true)
+                                            navController.navigate("splash") {
+                                                popUpTo(0) { inclusive = true }
+                                            }
+                                        },
+                                        onCancel = decline
+                                    )
+                                }
+                            }
 
                             NavHost(
                                 navController = navController,

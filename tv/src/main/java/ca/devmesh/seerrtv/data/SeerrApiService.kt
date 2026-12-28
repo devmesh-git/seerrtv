@@ -137,6 +137,9 @@ class SeerrApiService @Inject constructor(
 
     internal var apiUrl = buildApiUrl(config)
 
+    /** The host of the configured server, or null when none is set up. */
+    val serverHost: String? get() = apiUrl.toHttpUrlOrNull()?.host
+
     init {
         // Seed in-memory startup state from the last persisted copies. Launching an external
         // app (e.g. the YouTube trailer player) can get this process killed on memory-constrained

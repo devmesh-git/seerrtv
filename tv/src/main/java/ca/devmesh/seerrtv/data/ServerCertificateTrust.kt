@@ -16,6 +16,9 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509ExtendedTrustManager
 import javax.net.ssl.X509TrustManager
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import okhttp3.OkHttpClient
 
 /**
@@ -58,6 +61,19 @@ object ServerCertificateTrust {
      */
     private val lastRejected = java.util.concurrent.ConcurrentHashMap<String, X509Certificate>()
 
+    private val _rejections = MutableSharedFlow<Untrusted>(
+        extraBufferCapacity = 16,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+
+    /** Every certificate the checks turn down, as it happens, so the app can ask while it is open. */
+    val rejections: SharedFlow<Untrusted> = _rejections
+
+    private fun reject(host: String, certificate: X509Certificate) {
+        lastRejected[host] = certificate
+        _rejections.tryEmit(Untrusted(host, certificate))
+    }
+
     private val system: X509TrustManager by lazy {
         TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
             .apply { init(null as KeyStore?) }
@@ -97,7 +113,7 @@ object ServerCertificateTrust {
         if (HttpsURLConnection.getDefaultHostnameVerifier().verify(host, session)) return@HostnameVerifier true
         val leaf = runCatching { session.peerCertificates.firstOrNull() as? X509Certificate }.getOrNull()
             ?: return@HostnameVerifier false
-        isTrusted(host, leaf).also { if (!it) lastRejected[host] = leaf }
+        isTrusted(host, leaf).also { if (!it) reject(host, leaf) }
     }
 
     private inline fun orTrusted(chain: Array<out X509Certificate>?, host: String?, platformCheck: () -> Unit) {
@@ -107,7 +123,7 @@ object ServerCertificateTrust {
             val leaf = chain?.firstOrNull() ?: throw e
             if (host == null) throw e
             if (isTrusted(host, leaf)) return
-            lastRejected[host] = leaf
+            reject(host, leaf)
             throw e
         }
     }
@@ -198,7 +214,7 @@ object ServerCertificateTrust {
         this.host == host.lowercase() && this.fingerprint == fingerprint
 
     /** Whether the user trusted [certificate] for [host]; records the use, at most hourly. */
-    private fun isTrusted(host: String, certificate: X509Certificate): Boolean {
+    internal fun isTrusted(host: String, certificate: X509Certificate): Boolean {
         val fingerprint = fingerprint(certificate)
         val entry = entries().firstOrNull { it.matches(host, fingerprint) } ?: return false
         val now = System.currentTimeMillis()

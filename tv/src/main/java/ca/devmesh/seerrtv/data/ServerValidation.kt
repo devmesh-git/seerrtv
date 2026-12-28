@@ -155,7 +155,7 @@ suspend fun SeerrApiService.testBaseConnection(): ApiValidationResult = withCont
                 return@withContext ApiValidationResult.Error(
                     "Failed to connect to API: $reason",
                     baseApiResponse.statusCode,
-                    ServerCertificateTrust.untrustedCertificateFor(baseApiResponse.exception, apiUrl.toHttpUrlOrNull()?.host)
+                    ServerCertificateTrust.untrustedCertificateFor(baseApiResponse.exception, serverHost)
                 )
             }
             is ApiResult.Loading -> {
@@ -167,7 +167,7 @@ suspend fun SeerrApiService.testBaseConnection(): ApiValidationResult = withCont
         Log.e("SeerrApiService", "Connection test failed with exception", e)
         return@withContext ApiValidationResult.Error(
             "Connection test failed: ${e.message}",
-            untrustedCertificate = ServerCertificateTrust.untrustedCertificateFor(e, apiUrl.toHttpUrlOrNull()?.host)
+            untrustedCertificate = ServerCertificateTrust.untrustedCertificateFor(e, serverHost)
         )
     }
 }

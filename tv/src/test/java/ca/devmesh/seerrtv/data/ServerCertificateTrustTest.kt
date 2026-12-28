@@ -4,6 +4,10 @@ import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import javax.net.ssl.SSLContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -90,5 +94,20 @@ class ServerCertificateTrustTest {
     fun differentCertificateForATrustedHost_isRejected() {
         ServerCertificateTrust.remember(ServerCertificateTrust.Untrusted("home-b.local", certA))
         assertThrows(CertificateException::class.java) { check(certB, "home-b.local") }
+    }
+
+    @Test
+    fun rejectedCertificate_isReportedOnce_andNotAfterTrusting() = runBlocking {
+        val seen = mutableListOf<ServerCertificateTrust.Untrusted>()
+        val collector = launch(Dispatchers.Unconfined) { ServerCertificateTrust.rejections.collect { seen += it } }
+        val rejected = ServerCertificateTrust.Untrusted("open-app.local", certA)
+
+        assertThrows(CertificateException::class.java) { check(certA, "open-app.local") }
+        assertEquals(listOf(rejected), seen)
+
+        ServerCertificateTrust.remember(rejected)
+        check(certA, "open-app.local")
+        assertEquals(listOf(rejected), seen)
+        collector.cancel()
     }
 }
