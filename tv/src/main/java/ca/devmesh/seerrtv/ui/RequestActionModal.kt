@@ -41,6 +41,8 @@ import ca.devmesh.seerrtv.ui.components.AutoUpdatingHumanizedDate
 import ca.devmesh.seerrtv.ui.components.MediaCard
 import ca.devmesh.seerrtv.ui.components.MediaDownloadStatus
 import ca.devmesh.seerrtv.ui.components.RequestStatus
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
+import ca.devmesh.seerrtv.ui.components.SCREEN_TOP_MARGIN
 import ca.devmesh.seerrtv.util.CommonUtil
 import ca.devmesh.seerrtv.util.Permission
 import ca.devmesh.seerrtv.viewmodel.MediaCategory
@@ -324,7 +326,7 @@ fun RequestActionModal(
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .width(500.dp)
+                    .width(548.dp)
                     .background(Color(0xFF1F2937))
                     .focusRequester(focusRequester)
                     .focusable()
@@ -669,7 +671,7 @@ fun RequestActionModal(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(8.dp)
+                        .padding(start = SCREEN_MARGIN, end = 16.dp, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
                         .verticalScroll(scrollState),
                 ) {
                     // Media Card with exact same dimensions as list

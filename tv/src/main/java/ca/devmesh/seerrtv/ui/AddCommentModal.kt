@@ -70,6 +70,8 @@ import ca.devmesh.seerrtv.model.videoIssues
 import ca.devmesh.seerrtv.model.audioIssues
 import ca.devmesh.seerrtv.model.subtitleIssues
 import ca.devmesh.seerrtv.model.otherIssues
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
+import ca.devmesh.seerrtv.ui.components.SCREEN_TOP_MARGIN
 import ca.devmesh.seerrtv.viewmodel.IssueViewModel
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -179,7 +181,7 @@ fun AddCommentModal(
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .width(400.dp) // Same width as IssueDetailsModal
+                    .width(424.dp) // Same width as IssueDetailsModal
                     .background(Color(0xFF1F2937)) // Same background as IssueDetailsModal
                     // No take-focus-back here: the issue panel underneath does that, and two panels
                     // doing it trade focus forever while this one closes (froze the app, ANR).
@@ -236,7 +238,7 @@ fun AddCommentModal(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(24.dp)
+                        .padding(start = SCREEN_MARGIN, end = 24.dp, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
                 ) {
                     // Header
                     item {

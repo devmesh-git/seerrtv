@@ -58,6 +58,8 @@ import androidx.compose.ui.res.stringResource
 import ca.devmesh.seerrtv.R
 import ca.devmesh.seerrtv.util.uiTruncateForDisplay
 import ca.devmesh.seerrtv.model.Issue
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
+import ca.devmesh.seerrtv.ui.components.SCREEN_TOP_MARGIN
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -177,7 +179,7 @@ fun IssueDetailsModal(
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .width(400.dp) // Narrower width like RequestModal
+                    .width(424.dp) // Narrower width like RequestModal
                     .background(Color(0xFF1F2937)) // Same background as settings menu
                     // Take focus back if something else steals it while open, e.g. the issue list
                     // reloading after a comment. Not while the comment dialog is open.
@@ -258,7 +260,7 @@ fun IssueDetailsModal(
                         Log.d("IssueDetailsModal", "🎯 Key event handled: $result")
                         result
                     }
-                    .padding(24.dp)
+                    .padding(start = SCREEN_MARGIN, end = 24.dp, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize(),

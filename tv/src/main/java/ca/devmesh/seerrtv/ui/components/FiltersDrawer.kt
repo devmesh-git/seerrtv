@@ -290,7 +290,7 @@ private fun FiltersDrawerContent(
     
     Box(
         modifier = modifier
-            .width(300.dp)
+            .width(332.dp)
             .fillMaxHeight()
             .background(Color(0xFF121827))
             .zIndex(1f)
@@ -298,7 +298,7 @@ private fun FiltersDrawerContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp)
+                .padding(start = SCREEN_MARGIN, end = 16.dp, top = SCREEN_TOP_MARGIN, bottom = SCREEN_TOP_MARGIN)
                 .focusRequester(focusRequester)
                 .focusable()
                 .onPreviewKeyEvent { _ ->
