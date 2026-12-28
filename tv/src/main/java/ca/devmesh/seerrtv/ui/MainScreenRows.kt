@@ -3,6 +3,7 @@ package ca.devmesh.seerrtv.ui
 import android.content.Context
 import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,9 +22,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,6 +49,22 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 
 // The home screen's rows: the scrollable category list, custom slider rows and category cards.
+
+private const val INACTIVE_ROW_ALPHA = 0.25f
+
+/** Fades a whole row back while the focus is somewhere else. */
+@Composable
+private fun RowFade(isActive: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    // Read inside graphicsLayer, so the fade redraws the row without recomposing it
+    val alpha = animateFloatAsState(if (isActive) 1f else INACTIVE_ROW_ALPHA, tween(200), label = "rowFade")
+    Box(
+        modifier = modifier.graphicsLayer {
+            this.alpha = alpha.value
+            // The default draws into a buffer the size of the row, cutting off the enlarged card
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        }
+    ) { content() }
+}
 
 @Composable
 fun ScrollableCategoriesSection(
@@ -143,13 +160,14 @@ fun ScrollableCategoriesSection(
             state = listState,
             contentPadding = PaddingValues(
                 top = if (installedApps != null) 4.dp else 0.dp,
-                bottom = 16.dp
+                // Room for the last row, however short, to scroll up under the header too
+                bottom = 240.dp
             ),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (installedApps != null) {
                 item(key = "apps_row") {
-                    Box(modifier = Modifier.padding(start = 8.dp)) {
+                    RowFade(isActive = isOnAppsRow && !isInTopBar, modifier = Modifier.padding(start = 8.dp)) {
                         InstalledAppsRow(
                             apps = installedApps,
                             selectedIndex = appsRowSelectedIndex,
@@ -188,23 +206,25 @@ fun ScrollableCategoriesSection(
                                     !categoriesWithData.value.contains(category) &&
                                     index < 3
 
-                        if (shouldShowPlaceholder) {
-                            CategoryPlaceholder(category = category, context = context)
-                        } else {
-                            // State is retained in the remembered selectedMediaIndices map via getOrPut,
-                            // so it survives recomposition despite not being wrapped in remember directly.
-                            @Suppress("UnrememberedMutableState")
-                            val mediaIndexState = selectedMediaIndices.getOrPut(category) { mutableIntStateOf(0) }
-                            CarouselSection(
-                                category = category,
-                                isSelected = isSelected,
-                                apiResult = apiResult,
-                                selectedMediaIndex = mediaIndexState,
-                                context = context,
-                                viewModel = viewModel,
-                                imageLoader = imageLoader,
-                                isInTopBar = isInTopBar,
-                            )
+                        RowFade(isActive = isSelected) {
+                            if (shouldShowPlaceholder) {
+                                CategoryPlaceholder(category = category, context = context)
+                            } else {
+                                // State is retained in the remembered selectedMediaIndices map via getOrPut,
+                                // so it survives recomposition despite not being wrapped in remember directly.
+                                @Suppress("UnrememberedMutableState")
+                                val mediaIndexState = selectedMediaIndices.getOrPut(category) { mutableIntStateOf(0) }
+                                CarouselSection(
+                                    category = category,
+                                    isSelected = isSelected,
+                                    apiResult = apiResult,
+                                    selectedMediaIndex = mediaIndexState,
+                                    context = context,
+                                    viewModel = viewModel,
+                                    imageLoader = imageLoader,
+                                    isInTopBar = isInTopBar,
+                                )
+                            }
                         }
                     }
                     is ActiveRow.Custom -> {
@@ -216,20 +236,22 @@ fun ScrollableCategoriesSection(
 
                         // Show placeholder on first load
                         val shouldShowPlaceholder = sliderResult is ApiResult.Loading && index < 3
-                        if (shouldShowPlaceholder) {
-                            Box(modifier = Modifier.height(200.dp)) {
-                                MediaRowPlaceholder()
+                        RowFade(isActive = isSelected) {
+                            if (shouldShowPlaceholder) {
+                                Box(modifier = Modifier.height(200.dp)) {
+                                    MediaRowPlaceholder()
+                                }
+                            } else {
+                                CustomSliderSection(
+                                    title = title,
+                                    isSelected = isSelected,
+                                    apiResult = sliderResult,
+                                    selectedItemIndex = if (isSelected) selectedCustomSliderItemIndex.value else 0,
+                                    context = context,
+                                    imageLoader = imageLoader,
+                                    isInTopBar = isInTopBar,
+                                )
                             }
-                        } else {
-                            CustomSliderSection(
-                                title = title,
-                                isSelected = isSelected,
-                                apiResult = sliderResult,
-                                selectedItemIndex = if (isSelected) selectedCustomSliderItemIndex.value else 0,
-                                context = context,
-                                imageLoader = imageLoader,
-                                isInTopBar = isInTopBar,
-                            )
                         }
                         // Trigger loading when this slider appears and has no data yet. Not
                         // forced: loadDiscoverSliders usually has a load in flight already, and a
@@ -245,10 +267,8 @@ fun ScrollableCategoriesSection(
         }
     }
 
-    // Scroll so the focused row stays at the same Y (ROW_SCROLL_ANCHOR)
+    // Scroll the focused row to the top, right under the header
     val hasAppsRow = installedApps != null
-    val density = LocalDensity.current
-    val fixedScrollOffsetPx = -with(density) { ROW_SCROLL_ANCHOR.roundToPx() }
     val rowList: List<ActiveRow> = allActiveRows.ifEmpty { categories.map { ActiveRow.Standard(it) } }
     LaunchedEffect(selectedCategory.value, selectedCustomSliderId.value, isOnAppsRow, hasAppsRow) {
         val rowIndex = when {
@@ -264,10 +284,7 @@ fun ScrollableCategoriesSection(
                 idx + if (hasAppsRow) 1 else 0
             }
         }
-        val totalItems = rowList.size + if (hasAppsRow) 1 else 0
-        val isNearEnd = rowIndex >= totalItems - 3
-        val scrollOffset = if (isNearEnd) -100 else fixedScrollOffsetPx
-        listState.animateScrollToItem(index = rowIndex, scrollOffset = scrollOffset)
+        listState.animateScrollToItem(index = rowIndex)
     }
 }
 

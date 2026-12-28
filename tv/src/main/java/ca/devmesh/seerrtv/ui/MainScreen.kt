@@ -82,7 +82,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 
 // Layout constants for main screen (single source of truth for row alignment and heights)
 internal val MEDIA_DETAILS_AREA_HEIGHT = 150.dp
-internal val ROW_SCROLL_ANCHOR = 93.dp
 /** Left edge of the first poster; the header and row titles line up with it. */
 internal val HOME_TEXT_START = 29.dp
 

@@ -198,7 +198,9 @@ fun MediaDetailsArea(media: Media?, genreNames: Map<Int, String>, forceUpdate: I
                     // And show the category name as the subtitle
                     Text(
                         text = categoryName ?: "",
-                        style = MaterialTheme.typography.headlineSmall,
+                        fontSize = 28.sp,
+                        lineHeight = 34.sp,
+                        fontWeight = FontWeight.Bold,
                         color = Color.White,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
