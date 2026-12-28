@@ -1,6 +1,32 @@
 # Changelog
 
-## 0.36.4
+## 0.37.0
+
+### Changed: Home and details are easier to read from the couch
+
+The layout, colours and status icons now follow the Seerr web app more closely, adjusted for a remote and viewing distance. Suggested in #26.
+
+- **Home header** – Shows the title with its year, genres, rating and status in words. Long titles shrink to stay on one line where they fit, which leaves room for three lines of description.
+
+- **Home rows** – The row you are on stays at the top, right under the header. The other rows fade back.
+
+- **Posters** – The focus ring sits just outside the poster with a dark gap. Status icons are larger and solid, and pending titles show a yellow bell.
+
+- **Title details** – The poster, status, title and one row of buttons are at the top, with the facts box on the right. The title stays in view as you scroll down. HD and 4K requests are separate buttons, and the icon buttons show their name when selected.
+
+- **Refresh hint** – "Press up to refresh" has its own space above the top bar, and only while it is needed.
+
+### Changed: More space at the edges of the screen
+
+- Home, title details, Movies, Series, search, Settings and the slide-out panels keep 48dp clear at the sides, for TVs that cut off the edges of the picture. Home and title details also keep 27dp clear at the top. Posters are slightly smaller, so six still fit in a row.
+
+### Fixed: Watchlist titles on home were missing details
+
+- **Symptom** – In the watchlist row, some titles showed no description, year or status.
+
+- **Root cause** – The server's watchlist lists only the title and its type. SeerrTV looked up the poster and backdrop, but not the rest.
+
+- **Fix** – SeerrTV now fills in all the details from the same lookup, with no extra requests.
 
 ### Fixed: Title details and backdrop did not follow custom sliders
 
@@ -32,7 +58,7 @@
 
 - **Verified** – On the same emulator, signing in as a local user to a test server that enforces CSRF tokens. Automated tests cover the setting on, the setting off and a wrong password.
 
-### Adding the same profile twice
+### Fixed: Adding the same user again created a duplicate profile
 
 - **Symptom** – Using "Add profile" to sign in as someone already on the list added a second, identical profile.
 
@@ -42,7 +68,7 @@
 
 - **Verified** – On a Google TV emulator: adding the same test user twice keeps one profile, also after backing out of setup in between, and a user with the same ID on another server gets a separate one.
 
-### Home screen after switching to a profile on another server
+### Fixed: Home kept the old rows after switching to a profile on another server
 
 - **Symptom** – After switching between profiles on two different servers, the home screen could keep showing the previous profile's rows, including its watchlist. The same could happen after deleting a profile and choosing another. Settings also kept showing the address of the last server that was set up, whichever profile was active.
 
