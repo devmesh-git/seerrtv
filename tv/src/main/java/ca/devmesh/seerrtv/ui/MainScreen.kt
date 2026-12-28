@@ -1438,18 +1438,10 @@ fun MainScreen(
         }
     }
 
-    // Update selected media / backdrop when a custom slider item is highlighted
-    LaunchedEffect(selectedCustomSliderId.value, selectedCustomSliderItemIndex.intValue, customSliderData) {
-        val sliderId = selectedCustomSliderId.value ?: return@LaunchedEffect
-        val sliderResult = customSliderData[sliderId]
-        if (sliderResult is ApiResult.Success) {
-            val newMedia = sliderResult.data.getOrNull(selectedCustomSliderItemIndex.intValue)
-            if (newMedia != null) {
-                mediaState.selectedMedia = newMedia
-                viewModel.updateCurrentMedia(newMedia)
-                mediaState.selectedCategoryCard = null
-            }
-        }
+    // The highlighted custom slider item. The selection state below only tracks built-in rows, so
+    // the details area and backdrop read this first.
+    val focusedSliderMedia = selectedCustomSliderId.value?.let { sliderId ->
+        (customSliderData[sliderId] as? ApiResult.Success)?.data?.getOrNull(selectedCustomSliderItemIndex.intValue)
     }
 
     // OPTIMIZED: Combined media selection effects into a single LaunchedEffect with multiple conditions
@@ -1714,7 +1706,7 @@ fun MainScreen(
         // Backdrop with crossfade. The target is debounced: holding RIGHT used to start a
         // full-screen w1280 download, decode and crossfade for every card passed. Now only the
         // card focus settles on gets one; the first backdrop still shows immediately.
-        val backdropTarget = currentCategoryMedia ?: mediaState.selectedMedia // Use currentCategoryMedia first
+        val backdropTarget = focusedSliderMedia ?: currentCategoryMedia ?: mediaState.selectedMedia
         var settledBackdrop by remember { mutableStateOf(backdropTarget) }
         LaunchedEffect(backdropTarget) {
             if (settledBackdrop != null) delay(BACKDROP_SETTLE_DELAY)
@@ -1754,7 +1746,7 @@ fun MainScreen(
             }
 
             // Region 2: Media details – fixed height slot (content or empty when on apps row)
-            val mediaToDisplay = remember(
+            val mediaToDisplay = if (selectedCustomSliderId.value != null) focusedSliderMedia else remember(
                 selectedCategory.value,
                 selectedMediaIndex.value,
                 categoryCardData,
