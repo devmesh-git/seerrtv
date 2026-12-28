@@ -55,7 +55,7 @@ fun MediaDetailsCarousels(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = DETAILS_START, top = 16.dp)
+            .padding(start = SCREEN_MARGIN, top = 16.dp)
     ) {
         // Cast section
         if (hasCast) {
@@ -115,7 +115,7 @@ fun MediaDetailsCarousels(
                 } else {
                     context.getString(R.string.mediaDetails_similarSeries)
                 },
-                modifier = Modifier.padding(start = DETAILS_START),
+                modifier = Modifier.padding(start = SCREEN_MARGIN),
                 style = MaterialTheme.typography.headlineMedium,
                 color = Color.White
             )

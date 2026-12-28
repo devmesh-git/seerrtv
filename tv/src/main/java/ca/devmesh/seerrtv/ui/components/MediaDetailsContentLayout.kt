@@ -17,9 +17,6 @@ import ca.devmesh.seerrtv.ui.MediaInfoTable
 import ca.devmesh.seerrtv.ui.state.FocusArea
 import ca.devmesh.seerrtv.viewmodel.SeerrViewModel
 
-/** Left and right margin of everything on the details screen. */
-internal val DETAILS_START = 29.dp
-
 /**
  * The part of the details screen below the poster and buttons: download progress, overview and
  * tags on the left, the facts box on the right.

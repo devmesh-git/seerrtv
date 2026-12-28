@@ -1,5 +1,6 @@
 package ca.devmesh.seerrtv.ui
 
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -53,14 +54,14 @@ fun InstalledAppsRow(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
             color = Color.White,
-            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+            modifier = Modifier.padding(start = SCREEN_MARGIN, top = 4.dp, bottom = 8.dp)
         )
         if (apps.isEmpty()) {
             Text(
                 text = "No other TV apps installed",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.7f),
-                modifier = Modifier.padding(vertical = 16.dp)
+                modifier = Modifier.padding(horizontal = SCREEN_MARGIN, vertical = 16.dp)
             )
         } else {
             LaunchedEffect(selectedIndex) {
@@ -71,7 +72,8 @@ fun InstalledAppsRow(
             LazyRow(
                 state = listState,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+                // Each app has 4dp around it
+                contentPadding = PaddingValues(horizontal = SCREEN_MARGIN - 4.dp, vertical = 8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(94.dp)

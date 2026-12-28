@@ -1,5 +1,10 @@
 package ca.devmesh.seerrtv.ui
 
+import ca.devmesh.seerrtv.ui.components.POSTER_HEIGHT
+import ca.devmesh.seerrtv.ui.components.POSTER_WIDTH
+import ca.devmesh.seerrtv.ui.components.POSTER_INSET
+import ca.devmesh.seerrtv.ui.components.POSTER_ROW_HEIGHT
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
 import android.content.Context
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -42,10 +47,10 @@ fun CategoryPlaceholder(category: MediaCategory, context: Context) {
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier.padding(start = HOME_TEXT_START - 8.dp, end = 16.dp, bottom = 15.dp)
+            modifier = Modifier.padding(start = SCREEN_MARGIN, end = SCREEN_MARGIN, bottom = 15.dp)
         )
 
-        Box(modifier = Modifier.height(200.dp)) { MediaRowPlaceholder() }
+        Box(modifier = Modifier.height(POSTER_ROW_HEIGHT)) { MediaRowPlaceholder() }
     }
 }
 
@@ -79,8 +84,9 @@ fun MediaRowPlaceholder(
 
                 Box(
                     modifier = Modifier
+                        .padding(start = SCREEN_MARGIN, top = POSTER_INSET)
                         .width(160.dp)
-                        .height(200.dp)
+                        .height(POSTER_HEIGHT)
                         .background(
                             brush = gradientBrush,
                             shape = RoundedCornerShape(15.dp)
@@ -126,11 +132,11 @@ fun MediaRowPlaceholder(
         val placeholderItems = remember {
             @Composable {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.height(200.dp) // Match the height in MediaRow
+                    contentPadding = PaddingValues(start = SCREEN_MARGIN, end = SCREEN_MARGIN, top = POSTER_INSET),
+                    horizontalArrangement = Arrangement.spacedBy(22.dp),
+                    modifier = Modifier.height(POSTER_ROW_HEIGHT)
                 ) {
-                    items(8) { MediaCardPlaceholder(modifier = Modifier.width(134.dp)) }
+                    items(8) { MediaCardPlaceholder(modifier = Modifier.width(POSTER_WIDTH)) }
                 }
             }
         }
@@ -149,7 +155,7 @@ fun MediaCardPlaceholder(modifier: Modifier = Modifier) {
 
     Box(
         modifier = modifier
-            .height(185.dp)
+            .height(POSTER_HEIGHT)
             .background(
                 brush = gradientBrush,
                 shape = RoundedCornerShape(15.dp)

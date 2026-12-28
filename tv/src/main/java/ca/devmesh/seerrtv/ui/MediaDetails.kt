@@ -1,5 +1,7 @@
 package ca.devmesh.seerrtv.ui
 
+import ca.devmesh.seerrtv.ui.components.SCREEN_TOP_MARGIN
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -28,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import ca.devmesh.seerrtv.ui.components.detailsButtons
 import ca.devmesh.seerrtv.ui.components.buttonOnNextLine
 import ca.devmesh.seerrtv.ui.components.MediaDetailsTitle
-import ca.devmesh.seerrtv.ui.components.DETAILS_START
 import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -1949,7 +1950,7 @@ fun MediaDetails(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(top = 50.dp) // Push content below the top bar
+                            .padding(top = SCREEN_TOP_MARGIN + 42.dp) // Push content below the top bar
                             .verticalScroll(scrollState)
                             .focusRequester(focusRequester)
                             .focusable()
@@ -1994,7 +1995,7 @@ fun MediaDetails(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = DETAILS_START, top = 8.dp, end = DETAILS_START)
+                                .padding(start = SCREEN_MARGIN, top = 8.dp, end = SCREEN_MARGIN)
                         ) {
                             // Poster, title and buttons. Drawn above the overview, which the
                             // tooltip of a focused button overlaps.

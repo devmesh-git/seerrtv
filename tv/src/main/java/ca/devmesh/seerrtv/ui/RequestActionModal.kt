@@ -736,6 +736,8 @@ fun RequestActionModal(
                                         context = context,
                                         imageLoader = imageLoader,
                                         isSelected = currentFocus == FocusState.MainMenu(-1),
+                                        cardWidth = 134.dp,
+                                        cardHeight = 185.dp,
                                         showDownloadProgress = false,
                                         modifier = Modifier.fillMaxSize()
                                     )

@@ -30,6 +30,10 @@ import ca.devmesh.seerrtv.model.AvatarColor
 import ca.devmesh.seerrtv.util.SharedPreferencesUtil
 import ca.devmesh.seerrtv.model.UserProfile
 
+/** Some TVs crop the picture's edges, so text, buttons and posters keep this far from them. */
+internal val SCREEN_MARGIN = 48.dp
+internal val SCREEN_TOP_MARGIN = 27.dp
+
 /**
  * Top bar mode enum for different navigation states
  */
@@ -71,7 +75,7 @@ fun MainTopBar(
             // Icons row with clock
             Row(
                 modifier = Modifier
-                    .padding(top = 8.dp, end = 16.dp),
+                    .padding(top = SCREEN_TOP_MARGIN, end = SCREEN_MARGIN),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val activeProfile: UserProfile? = SharedPreferencesUtil.getActiveProfile(context)
@@ -227,7 +231,8 @@ internal fun RefreshStrip(visible: Boolean, content: @Composable BoxScope.() -> 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp),
+                .height(SCREEN_TOP_MARGIN + 25.dp)
+                .padding(top = SCREEN_TOP_MARGIN),
             contentAlignment = Alignment.Center,
             content = content
         )

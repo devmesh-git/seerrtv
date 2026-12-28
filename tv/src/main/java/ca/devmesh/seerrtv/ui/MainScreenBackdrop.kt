@@ -1,5 +1,7 @@
 package ca.devmesh.seerrtv.ui
 
+import ca.devmesh.seerrtv.ui.components.SCREEN_TOP_MARGIN
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
 import android.content.Context
 import android.util.Log
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -119,7 +121,7 @@ internal val BackdropScrim = Brush.verticalGradient(
 )
 
 private val HeaderSecondary = Color(0xFFD1D5DB)
-private val HEADER_TEXT_WIDTH = 540.dp
+private val HEADER_TEXT_WIDTH = 510.dp // ends before the top bar icons
 
 /** Darkens the left side behind the header text; gone before the middle of the artwork. */
 internal val HeaderScrim = Brush.horizontalGradient(
@@ -181,7 +183,8 @@ fun MediaDetailsArea(media: Media?, genreNames: Map<Int, String>, forceUpdate: I
             Modifier
                 .fillMaxWidth()
                 .height(MEDIA_DETAILS_AREA_HEIGHT)
-                .padding(start = HOME_TEXT_START, top = 16.dp)
+                // The title line is centred on the top bar icons
+                .padding(start = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN + 7.dp)
         }
 
         // Create a stable column modifier that doesn't use align

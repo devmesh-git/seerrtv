@@ -39,6 +39,7 @@ import ca.devmesh.seerrtv.navigation.LocalNavController
 import ca.devmesh.seerrtv.navigation.NavigationManager
 import ca.devmesh.seerrtv.navigation.rememberNavigationManager
 import ca.devmesh.seerrtv.R
+import ca.devmesh.seerrtv.ui.components.SCREEN_TOP_MARGIN
 import ca.devmesh.seerrtv.ui.components.AuthenticationErrorHandler
 import ca.devmesh.seerrtv.ui.components.CustomSearchBar
 import ca.devmesh.seerrtv.ui.components.DiscoveryGrid
@@ -631,7 +632,7 @@ fun MediaDiscoveryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
-                    top = 60.dp,
+                    top = SCREEN_TOP_MARGIN + 52.dp, // Just below the top bar
                     start = 16.dp,
                     end = 16.dp,
                     bottom = 16.dp

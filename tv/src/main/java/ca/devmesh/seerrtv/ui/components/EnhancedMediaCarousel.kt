@@ -1034,7 +1034,10 @@ fun <T> EnhancedMediaCarousel(
 
         LazyRow(
             state = scrollState,
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            // Posters bring their own inset
+            contentPadding = PaddingValues(
+                horizontal = if (itemType == "CategoryCard") SCREEN_MARGIN else SCREEN_MARGIN - POSTER_INSET
+            ),
             horizontalArrangement = Arrangement.spacedBy(itemSpacing),
             // Add key modifier to force recomposition of the entire LazyRow
             modifier = Modifier
@@ -1130,8 +1133,8 @@ fun CarouselLoadingPlaceholder(isShown: Boolean, isCategoryCard: Boolean = false
     if (!isShown) return
 
     // Match item dimensions precisely to avoid layout shifts when placeholder appears/disappears
-    val width = if (isCategoryCard) 200.dp else 134.dp  // Use exact MediaCard width (134dp)
-    val height = if (isCategoryCard) 100.dp else 185.dp  // Use exact MediaCard height
+    val width = if (isCategoryCard) 200.dp else POSTER_WIDTH
+    val height = if (isCategoryCard) 100.dp else POSTER_HEIGHT
     val cornerRadius = if (isCategoryCard) 8.dp else 15.dp
 
     Box(

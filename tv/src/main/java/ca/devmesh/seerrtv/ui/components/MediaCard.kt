@@ -57,6 +57,14 @@ import coil3.compose.AsyncImage
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 
+/** Six posters fit between the home screen's side margins. */
+internal val POSTER_WIDTH = 125.dp
+internal val POSTER_HEIGHT = 173.dp
+/** Space every card keeps around its poster, for the focus ring. */
+internal val POSTER_INSET = 5.dp
+/** A row of cards, with room below for the enlarged focused one. */
+internal val POSTER_ROW_HEIGHT = 198.dp
+
 /**
  * Universal media card component that can display any media type:
  * - Movies and TV shows (standard poster layout)
@@ -79,8 +87,8 @@ fun MediaCard(
     context: Context,
     imageLoader: ImageLoader,
     isSelected: Boolean,
-    cardHeight: Dp = 185.dp,
-    cardWidth: Dp = 134.dp,
+    cardHeight: Dp = POSTER_HEIGHT,
+    cardWidth: Dp = POSTER_WIDTH,
     showLabel: Boolean = false,
     // Off where the screen already shows the full download bar beside the poster.
     showDownloadProgress: Boolean = true,
@@ -279,7 +287,7 @@ private fun PersonCard(
 ) {
     Box(
         modifier = Modifier
-            .padding(5.dp)
+            .padding(POSTER_INSET)
             .height(cardHeight)
             .width(cardWidth)
             .focusRing(isSelected, cornerRadius = 15.dp)
@@ -385,7 +393,7 @@ private fun StandardMediaCard(
     
     Box(
         modifier = Modifier
-            .padding(5.dp)
+            .padding(POSTER_INSET)
             .height(cardHeight)
             .width(cardWidth)
             .focusRing(isSelected, cornerRadius = 15.dp)
@@ -559,7 +567,7 @@ private fun EmptyCard(
 ) {
     Box(
         modifier = Modifier
-            .padding(5.dp)
+            .padding(POSTER_INSET)
             .height(cardHeight)
             .width(cardWidth)
             .focusRing(isSelected, cornerRadius = 15.dp)

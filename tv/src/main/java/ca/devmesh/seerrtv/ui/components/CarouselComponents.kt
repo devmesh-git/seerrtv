@@ -168,7 +168,7 @@ fun PersonCarousel(
     Column(modifier = Modifier.fillMaxWidth()) {
         LazyRow(
             state = listState,
-            contentPadding = PaddingValues(end = 16.dp),
+            contentPadding = PaddingValues(end = SCREEN_MARGIN),
             modifier = Modifier.fillMaxWidth()
         ) {
             itemsIndexed(people, key = { index, _ -> personKeys[index] }) { index, person ->
@@ -256,8 +256,8 @@ fun SimilarMediaCarousel(
 
     LazyRow(
         state = listState,
-        // Cards have 5dp of their own padding
-        contentPadding = PaddingValues(start = DETAILS_START - 5.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+        // Cards bring their own inset
+        contentPadding = PaddingValues(start = SCREEN_MARGIN - POSTER_INSET, end = SCREEN_MARGIN, top = 8.dp, bottom = SCREEN_TOP_MARGIN),
         modifier = Modifier.fillMaxWidth()
     ) {
         itemsIndexed(similarMedia, key = { index, _ -> similarKeys[index] }) { index, media ->

@@ -1,5 +1,8 @@
 package ca.devmesh.seerrtv.ui
 
+import ca.devmesh.seerrtv.ui.components.POSTER_INSET
+import ca.devmesh.seerrtv.ui.components.POSTER_ROW_HEIGHT
+import ca.devmesh.seerrtv.ui.components.SCREEN_MARGIN
 import android.content.Context
 import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
@@ -152,10 +155,7 @@ fun ScrollableCategoriesSection(
         }
     }
 
-    // Use a stable modifier for the Box 
-    val boxModifier = remember { Modifier.padding(start = 8.dp) }
-
-    Box(modifier = boxModifier) {
+    Box {
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(
@@ -167,7 +167,7 @@ fun ScrollableCategoriesSection(
         ) {
             if (installedApps != null) {
                 item(key = "apps_row") {
-                    RowFade(isActive = isOnAppsRow && !isInTopBar, modifier = Modifier.padding(start = 8.dp)) {
+                    RowFade(isActive = isOnAppsRow && !isInTopBar) {
                         InstalledAppsRow(
                             apps = installedApps,
                             selectedIndex = appsRowSelectedIndex,
@@ -317,11 +317,10 @@ fun CustomSliderSection(
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            // The list already insets rows by 8dp
-            modifier = Modifier.padding(start = HOME_TEXT_START - 8.dp, bottom = 15.dp)
+            modifier = Modifier.padding(start = SCREEN_MARGIN, bottom = 15.dp)
         )
 
-        Box(modifier = Modifier.height(210.dp)) {
+        Box(modifier = Modifier.height(POSTER_ROW_HEIGHT)) {
             when (apiResult) {
                 is ApiResult.Loading -> MediaRowPlaceholder(showProgressIndicator = true)
                 is ApiResult.Error -> ErrorMediaRow()
@@ -334,7 +333,7 @@ fun CustomSliderSection(
                         LazyRow(
                             state = lazyRowState,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            contentPadding = PaddingValues(horizontal = SCREEN_MARGIN - POSTER_INSET),
                             modifier = Modifier.fillMaxSize()
                         ) {
                             itemsIndexed(items, key = { idx, _ -> itemKeys[idx] }) { idx, item ->

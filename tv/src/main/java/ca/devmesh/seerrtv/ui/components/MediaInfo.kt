@@ -113,9 +113,9 @@ fun PinnedDetailsTitle(media: MediaDetails, visible: Boolean) {
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            // Centred on the icons, which are 48dp high and 8dp from the top
+            // Centred on the icons, which are 48dp high
             modifier = Modifier
-                .padding(start = DETAILS_START, top = 20.dp)
+                .padding(start = SCREEN_MARGIN, top = SCREEN_TOP_MARGIN + 12.dp)
                 .widthIn(max = 500.dp)
         )
     }
