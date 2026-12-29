@@ -659,10 +659,11 @@ fun LetterAvatar(
 
 /**
  * The one status a title shows for its regular and 4K versions together, or 0 for none.
- * Priority: Deleted (7) > Blocklisted (6) > Available (5) > Partially Available (4) > Pending (2) > Requested (3)
+ * Priority: Blocklisted (6) > Available (5) > Partially Available (4) > Pending (2) > Requested (3) > Deleted (7).
+ * Deleted is last: a title whose 4K copy was deleted is still available in HD.
  */
 internal fun MediaInfo.effectiveStatus(): Int =
-    listOf(7, 6, 5, 4, 2, 3).firstOrNull { status == it || status4k == it } ?: 0
+    listOf(6, 5, 4, 2, 3, 7).firstOrNull { status == it || status4k == it } ?: 0
 
 private class StatusLook(
     val glyph: Path?,

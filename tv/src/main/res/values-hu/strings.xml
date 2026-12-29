@@ -274,6 +274,7 @@
     <string name="requestAction_delete">Törlés</string>
     <string name="requestAction_mediaStatus">Médiaállapot</string>
     <string name="requestAction_modified">Módosítva</string>
+    <string name="requestAction_removeFailed">Az eltávolítás sikertelen. Semmi sem lett törölve.</string>
     <string name="requestAction_removeFromRadarr">Eltávolítás a Radarrból</string>
     <string name="requestAction_removeFromSonarr">Eltávolítás a Sonarrból</string>
     <string name="requestAction_requestStatus">Kérés állapota</string>

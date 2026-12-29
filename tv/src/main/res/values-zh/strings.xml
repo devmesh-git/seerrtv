@@ -263,6 +263,7 @@
     <string name="requestAction_delete">删除</string>
     <string name="requestAction_mediaStatus">媒体状态</string>
     <string name="requestAction_modified">已修改</string>
+    <string name="requestAction_removeFailed">移除失败，未删除任何内容。</string>
     <string name="requestAction_removeFromRadarr">从 Radarr 移除</string>
     <string name="requestAction_removeFromSonarr">从 Sonarr 移除</string>
     <string name="requestAction_requestStatus">请求状态</string>

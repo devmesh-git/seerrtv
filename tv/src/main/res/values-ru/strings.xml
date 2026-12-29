@@ -276,6 +276,7 @@
     <string name="requestAction_delete">Удалить</string>
     <string name="requestAction_mediaStatus">Статус материала</string>
     <string name="requestAction_modified">Изменено</string>
+    <string name="requestAction_removeFailed">Не удалось удалить. Ничего не было удалено.</string>
     <string name="requestAction_removeFromRadarr">Удалить из Radarr</string>
     <string name="requestAction_removeFromSonarr">Удалить из Sonarr</string>
     <string name="requestAction_requestStatus">Статус запроса</string>

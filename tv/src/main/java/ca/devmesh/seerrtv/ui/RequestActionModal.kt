@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.flowOf
 import android.util.Log
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -52,7 +53,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
-import ca.devmesh.seerrtv.viewmodel.deleteMedia
 import ca.devmesh.seerrtv.viewmodel.deleteMediaFile
 import ca.devmesh.seerrtv.viewmodel.liveMediaDetails
 import ca.devmesh.seerrtv.viewmodel.refreshCategoryWithForce
@@ -399,9 +399,14 @@ fun RequestActionModal(
                                                         Log.d("RequestActionModal", "🗑️ Deleting media with ID: $mediaId")
                                                     }
                                                     
-                                                    // Delete the media and file
-                                                    viewModel?.deleteMediaFile(mediaId)
-                                                    viewModel?.deleteMedia(mediaId)
+                                                    // Only this request's tier: the title's other copy stays
+                                                    viewModel?.deleteMediaFile(mediaId, request.is4k) {
+                                                        Toast.makeText(
+                                                            context,
+                                                            context.getString(R.string.requestAction_removeFailed),
+                                                            Toast.LENGTH_LONG
+                                                        ).show()
+                                                    }
                                                     
                                                     // Give the backend time to process the deletion
                                                     delay(1500.milliseconds)

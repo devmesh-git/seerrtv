@@ -4,7 +4,6 @@ import android.util.Log
 import androidx.lifecycle.viewModelScope
 import ca.devmesh.seerrtv.data.ApiResult
 import ca.devmesh.seerrtv.data.addToWatchlist
-import ca.devmesh.seerrtv.data.deleteMedia
 import ca.devmesh.seerrtv.data.deleteMediaFile
 import ca.devmesh.seerrtv.data.deleteRequest
 import ca.devmesh.seerrtv.data.getNewestRequest
@@ -265,17 +264,27 @@ fun SeerrViewModel.getRequestsForMedia(mediaId: Int): Pair<Request?, Request?> {
     return Pair(null, null)
 }
 
-fun SeerrViewModel.deleteMediaFile(mediaId: String) {
+fun SeerrViewModel.deleteMediaFile(mediaId: String, is4k: Boolean, onFailed: () -> Unit) {
     setLastAction {
         viewModelScope.launch {
             try {
-                Log.d("SeerrTV", "🗑️ Deleting media file: $mediaId")
+                Log.d("SeerrTV", "🗑️ Deleting media file: $mediaId, is4k=$is4k")
 
                 // Store the current items in the list before deletion
                 val beforeSize = categoryMediaLists[MediaCategory.RECENT_REQUESTS]?.size ?: 0
 
                 // Delete the media file
-                apiService.deleteMediaFile(mediaId)
+                val result = apiService.deleteMediaFile(mediaId, is4k)
+                // 404: already gone, which is what was asked for
+                if (result is ApiResult.Error && result.statusCode != 404) {
+                    Log.e("SeerrTV", "Failed to delete media file $mediaId: ${result.exception.message}")
+                    if (handleApiError(result.exception, result.statusCode)) {
+                        authErrorState.showError()
+                    } else {
+                        onFailed()
+                    }
+                    return@launch
+                }
 
                 // We'll need to refresh the category, but we can't do it without a context
                 // So we'll set a flag that MainScreen can check
@@ -306,55 +315,6 @@ fun SeerrViewModel.deleteMediaFile(mediaId: String) {
 
             } catch (e: Exception) {
                 Log.e("SeerrTV", "Error deleting media file: ${e.message}")
-                if (handleApiError(e)) {
-                    authErrorState.showError()
-                }
-            }
-        }
-    }
-}
-
-fun SeerrViewModel.deleteMedia(mediaId: String) {
-    setLastAction {
-        viewModelScope.launch {
-            try {
-                Log.d("SeerrTV", "🗑️ Deleting media: $mediaId")
-
-                // Store the current items in the list before deletion
-                val beforeSize = categoryMediaLists[MediaCategory.RECENT_REQUESTS]?.size ?: 0
-
-                // Delete the media
-                apiService.deleteMedia(mediaId)
-
-                // We'll need to refresh the category, but we can't do it without a context
-                // So we'll set a flag that MainScreen can check
-                setRefreshRequired(true)
-
-                // 1. Clear the existing data
-                categoryMediaLists[MediaCategory.RECENT_REQUESTS]?.clear()
-
-                // 2. Reset the API pagination
-                apiService.getRequests(reset = true)
-
-                // 3. Force a carousel reset
-                forceCarouselReset(MediaCategory.RECENT_REQUESTS, animate = true)
-
-                // 4. Check the current size and log for debugging
-                val afterSize = categoryMediaLists[MediaCategory.RECENT_REQUESTS]?.size ?: 0
-                Log.d(
-                    "SeerrTV",
-                    "📊 RECENT_REQUESTS size change after media deletion: $beforeSize -> $afterSize"
-                )
-
-                // 5. Emit a carousel update event to force recomposition
-                _carouselUpdates.value = CarouselUpdateEvent(
-                    category = MediaCategory.RECENT_REQUESTS,
-                    itemsBefore = beforeSize,
-                    itemsAfter = afterSize
-                )
-
-            } catch (e: Exception) {
-                Log.e("SeerrTV", "Error deleting media: ${e.message}")
                 if (handleApiError(e)) {
                     authErrorState.showError()
                 }

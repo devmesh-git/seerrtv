@@ -265,6 +265,7 @@
     <string name="requestAction_delete">Excluir</string>
     <string name="requestAction_mediaStatus">Status da Mídia</string>
     <string name="requestAction_modified">Modificado</string>
+    <string name="requestAction_removeFailed">Não foi possível remover este título. Nada foi eliminado.</string>
     <string name="requestAction_removeFromRadarr">Remover do Radarr</string>
     <string name="requestAction_removeFromSonarr">Remover do Sonarr</string>
     <string name="requestAction_requestStatus">Status da Solicitação</string>

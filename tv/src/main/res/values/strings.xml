@@ -274,6 +274,7 @@
     <string name="requestAction_delete">Delete</string>
     <string name="requestAction_mediaStatus">Media Status</string>
     <string name="requestAction_modified">Modified</string>
+    <string name="requestAction_removeFailed">Couldn’t remove this title. Nothing was deleted.</string>
     <string name="requestAction_removeFromRadarr">Remove from Radarr</string>
     <string name="requestAction_removeFromSonarr">Remove from Sonarr</string>
     <string name="requestAction_requestStatus">Request Status</string>

@@ -264,6 +264,7 @@
     <string name="requestAction_delete">Löschen</string>
     <string name="requestAction_mediaStatus">Medienstatus</string>
     <string name="requestAction_modified">Geändert</string>
+    <string name="requestAction_removeFailed">Titel konnte nicht entfernt werden. Es wurde nichts gelöscht.</string>
     <string name="requestAction_removeFromRadarr">Aus Radarr entfernen</string>
     <string name="requestAction_removeFromSonarr">Aus Sonarr entfernen</string>
     <string name="requestAction_requestStatus">Status der Anfrage</string>

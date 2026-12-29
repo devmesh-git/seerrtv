@@ -88,6 +88,16 @@ The layout, colours and status icons now follow the Seerr web app more closely, 
 
 - **Verified** – On a TV-sized Android emulator, with an `http://` server that began redirecting to `https://` while the app was open: trust, Cancel and Back all work, and titles load after trusting.
 
+### Fixed: Removing a 4K title could delete the HD copy
+
+- **Symptom** – In the panel of a 4K request, **Remove from Radarr** or **Remove from Sonarr** removed the HD copy and its files instead of the 4K one. It also cleared everything the server knew about the title, HD and 4K. If the server refused, nothing on screen said so. After a removal, OK could open the title you had just left rather than the highlighted one.
+
+- **Root cause** – SeerrTV did not tell the server which copy to remove, and the server then picks HD. At the same time, it asked the server to erase the whole title, even when the removal had failed. Removing also moved the highlight to the first poster, while the header and OK stayed on the old position.
+
+- **Fix** – SeerrTV now names the HD or 4K copy and removes only that, as the Seerr web app does. If the server refuses, a message says nothing was deleted. The highlight, header and OK now always point to the same title. A title with one copy deleted and the other still there shows the status of the one that is left.
+
+- **Verified** – On a Google TV emulator against a test server: removing a 4K movie, a 4K series and an HD series each left the other copy alone, and a refused removal showed the message and changed nothing.
+
 ### Security: Plex sign-in details were written to the device log
 
 - **Symptom** – Signing in with Plex wrote Plex's replies, including the account token, to the Android system log. Other apps cannot normally read that log, but a computer connected for debugging can, and it can be included in a bug report.

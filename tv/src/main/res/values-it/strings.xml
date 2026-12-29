@@ -275,6 +275,7 @@
     <string name="requestAction_delete">Elimina</string>
     <string name="requestAction_mediaStatus">Stato del contenuto</string>
     <string name="requestAction_modified">Modificato</string>
+    <string name="requestAction_removeFailed">Impossibile rimuovere questo titolo. Non è stato eliminato nulla.</string>
     <string name="requestAction_removeFromRadarr">Rimuovi da Radarr</string>
     <string name="requestAction_removeFromSonarr">Rimuovi da Sonarr</string>
     <string name="requestAction_requestStatus">Stato della richiesta</string>

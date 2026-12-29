@@ -274,6 +274,7 @@
     <string name="requestAction_delete">Kustuta</string>
     <string name="requestAction_mediaStatus">Meedia staatus</string>
     <string name="requestAction_modified">Muudetud</string>
+    <string name="requestAction_removeFailed">Eemaldamine ebaõnnestus. Midagi ei kustutatud.</string>
     <string name="requestAction_removeFromRadarr">Eemalda Radarrist</string>
     <string name="requestAction_removeFromSonarr">Eemalda Sonarrist</string>
     <string name="requestAction_requestStatus">Soovi staatus</string>

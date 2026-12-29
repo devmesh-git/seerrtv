@@ -18,7 +18,15 @@ class EffectiveStatusTest {
         assertEquals(2, status(3, 2))
         assertEquals(3, status(3, 1))
         assertEquals(6, status(6, 5))
-        assertEquals(7, status(5, 7))
+    }
+
+    @Test
+    fun `a deleted copy does not hide the one that is left`() {
+        assertEquals(5, status(5, 7))
+        assertEquals(5, status(7, 5))
+        assertEquals(2, status(7, 2))
+        assertEquals(7, status(1, 7))
+        assertEquals(7, status(7, 7))
     }
 
     @Test

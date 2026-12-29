@@ -403,6 +403,20 @@ fun MainScreen(
     // Collect the category card data
     val categoryCardData by viewModel.categoryCardData.collectAsState()
 
+    // A row reset moves its highlight to the first card. Follow it here, or the header and OK
+    // stay on the old position and open another title than the highlighted one.
+    LaunchedEffect(viewModel) {
+        viewModel.carouselResetEvents.collect { event ->
+            val category = event?.first ?: return@collect
+            if (category != selectedCategory.value || selectedMediaIndex.value == 0) return@collect
+            updateSelectedIndex(selectedCategory, selectedMediaIndex, 0, force = true)
+            val focus = (appFocusManager.currentFocus as? AppFocusState.MainScreen)?.focus
+            if (focus is MainScreenFocusState.MediaItem && focus.category == category) {
+                appFocusManager.setFocus(AppFocusState.MainScreen(MainScreenFocusState.MediaItem(category, 0)))
+            }
+        }
+    }
+
     // Custom slider state
     val discoverSliders by viewModel.discoverSliders.collectAsState()
     val customSliderData by viewModel.customSliderData.collectAsState()

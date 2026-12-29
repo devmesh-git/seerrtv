@@ -263,6 +263,7 @@
     <string name="requestAction_delete">削除</string>
     <string name="requestAction_mediaStatus">メディアの状態</string>
     <string name="requestAction_modified">変更</string>
+    <string name="requestAction_removeFailed">削除できませんでした。何も削除されていません。</string>
     <string name="requestAction_removeFromRadarr">Radarr から削除</string>
     <string name="requestAction_removeFromSonarr">Sonarr から削除</string>
     <string name="requestAction_requestStatus">リクエストの状態</string>

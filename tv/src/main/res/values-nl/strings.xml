@@ -264,6 +264,7 @@
     <string name="requestAction_delete">Verwijderen</string>
     <string name="requestAction_mediaStatus">Media Status</string>
     <string name="requestAction_modified">Gewijzigd</string>
+    <string name="requestAction_removeFailed">Verwijderen mislukt. Er is niets verwijderd.</string>
     <string name="requestAction_removeFromRadarr">Verwijderen uit Radarr</string>
     <string name="requestAction_removeFromSonarr">Verwijderen uit Sonarr</string>
     <string name="requestAction_requestStatus">Aanvraagstatus</string>

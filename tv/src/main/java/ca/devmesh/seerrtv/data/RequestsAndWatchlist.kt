@@ -222,10 +222,10 @@ suspend fun SeerrApiService.updateRequestStatus(requestId: Int, status: Int): Ap
     return executeApiCall("request/$requestId/$statusString", HttpMethod.Post)
 }
 
-suspend fun SeerrApiService.deleteMediaFile(mediaId: String): ApiResult<Unit> {
-    return executeApiCall("media/$mediaId/file", HttpMethod.Delete)
-}
+/** Without is4k the server deletes the HD copy, also for a 4K request. */
+internal fun mediaFileEndpoint(mediaId: String, is4k: Boolean) = "media/$mediaId/file?is4k=$is4k"
 
-suspend fun SeerrApiService.deleteMedia(mediaId: String): ApiResult<Unit> {
-    return executeApiCall("media/$mediaId", HttpMethod.Delete)
+/** Removes one tier of a title from Radarr or Sonarr, files included. */
+suspend fun SeerrApiService.deleteMediaFile(mediaId: String, is4k: Boolean): ApiResult<Unit> {
+    return executeApiCall(mediaFileEndpoint(mediaId, is4k), HttpMethod.Delete)
 }
