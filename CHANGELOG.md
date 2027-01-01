@@ -18,13 +18,19 @@
 
 - Titles on an actor's or crew member's page are now ordered like the Seerr web app, with the most-voted first. Choose Newest for the previous order. Someone with several roles in one title is listed once, with all the roles.
 
+### Changed: Crew work comes first for directors and writers
+
+- On the page of someone not mainly known for acting, the Crew row is now above the row of titles they appear in, as in the Seerr web app. That row is now called "Appearances" instead of "Known For".
+
+- Down from the top bar now goes to the filter and sort choices instead of skipping to the titles.
+
 ### Fixed: Sorting series by title
 
 - Sorting the Series page by title showed the most popular series instead. It now sorts by title.
 
 ### Fixed: Back to an actor's page lost your place
 
-- After opening a title from the Crew row, Back went to the Known For row. It now returns to the title you opened.
+- After opening a title from the Crew row, Back went to the Known For row (now Appearances). It now returns to the title you opened.
 
 ### Fixed: Title details jumped when scrolling down to the cast
 

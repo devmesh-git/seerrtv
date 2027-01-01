@@ -46,6 +46,7 @@ import ca.devmesh.seerrtv.ui.components.AuthenticationErrorHandler
 import ca.devmesh.seerrtv.ui.components.MediaCard
 import ca.devmesh.seerrtv.ui.components.focusRing
 import ca.devmesh.seerrtv.util.uiTruncateForDisplay
+import ca.devmesh.seerrtv.viewmodel.PersonScreenState
 import ca.devmesh.seerrtv.viewmodel.PersonViewModel
 import coil3.compose.AsyncImage
 import coil3.ImageLoader
@@ -63,6 +64,15 @@ enum class PersonScreenFocus { Top, Filter, ReadMore, KnownFor, Crew }
 private val creditsTypes = listOf(null, MediaType.MOVIE, MediaType.TV)
 private val lastChoice = creditsTypes.size + CreditsSort.entries.size - 1
 
+/** The rows of titles that have any, in Seerr's order: appearances lead only for people known for acting. */
+internal fun PersonScreenState.creditRows(): List<PersonScreenFocus> {
+    val rows = listOfNotNull(
+        PersonScreenFocus.KnownFor.takeIf { !combinedCredits?.cast.isNullOrEmpty() },
+        PersonScreenFocus.Crew.takeIf { !combinedCredits?.crew.isNullOrEmpty() }
+    )
+    return if (personDetails?.knownForDepartment == "Acting") rows else rows.reversed()
+}
+
 private fun logPerson(message: String) {
     Log.d("PersonScreen", message)
 }
@@ -79,8 +89,6 @@ private data class UiPersonScreenState(
 
 private data class ComputedPersonScreenState(
     val hasHiddenText: Boolean,
-    val hasKnownFor: Boolean,
-    val hasCrew: Boolean,
     val backdropImages: List<String>,
     val isBackSelected: Boolean,
     val content: PersonScreenContent,
@@ -229,13 +237,9 @@ fun PersonScreen(
     LaunchedEffect(uiState.value.currentFocus, isInitialLoad) {
         if (!isInitialLoad) {
             when (uiState.value.currentFocus) {
-                PersonScreenFocus.KnownFor -> {
-                    // Scroll to Known For section
-                    lazyListState.animateScrollToItem(2) // Adjust index based on your layout
-                }
-                PersonScreenFocus.Crew -> {
-                    // Scroll to Crew section
-                    lazyListState.animateScrollToItem(3) // Adjust index based on your layout
+                PersonScreenFocus.KnownFor, PersonScreenFocus.Crew -> {
+                    val row = viewModel.state.value.creditRows().indexOf(uiState.value.currentFocus)
+                    if (row >= 0) lazyListState.animateScrollToItem(2 + row) // After the header and the biography
                 }
                 PersonScreenFocus.Top, PersonScreenFocus.Filter, PersonScreenFocus.ReadMore -> {
                     // Scroll back to top
@@ -266,8 +270,6 @@ fun PersonScreen(
                 hasHiddenText = viewModelState.personDetails?.biography?.let { bio ->
                     bio.length > 500 || bio.indexOf("\n\n", 300) != -1
                 } == true,
-                hasKnownFor = viewModelState.combinedCredits?.cast?.isNotEmpty() == true,
-                hasCrew = viewModelState.combinedCredits?.crew?.isNotEmpty() == true,
                 backdropImages = extractBackdropImages(viewModelState.combinedCredits),
                 isBackSelected = uiState.value.currentFocus == PersonScreenFocus.Top,
                 content = when {
@@ -308,21 +310,13 @@ fun PersonScreen(
                 val firstBreakAfter300 = bio.indexOf("\n\n", 300)
                 return (firstBreakAfter300 != -1) || bio.length > 500
             }
-            fun hasKnownForNow(): Boolean {
-                return viewModel.state.value.combinedCredits?.cast?.isNotEmpty() == true
-            }
-            fun hasCrewNow(): Boolean {
-                return viewModel.state.value.combinedCredits?.crew?.isNotEmpty() == true
-            }
             fun hasEmptyBiographyNow(): Boolean {
                 return viewModel.state.value.personDetails?.biography.isNullOrBlank()
             }
             fun areasNow(): List<PersonScreenFocus> = listOfNotNull(
                 PersonScreenFocus.Filter,
-                PersonScreenFocus.ReadMore.takeIf { !hasEmptyBiographyNow() && hasHiddenTextNow() },
-                PersonScreenFocus.KnownFor.takeIf { hasKnownForNow() },
-                PersonScreenFocus.Crew.takeIf { hasCrewNow() }
-            )
+                PersonScreenFocus.ReadMore.takeIf { !hasEmptyBiographyNow() && hasHiddenTextNow() }
+            ) + viewModel.state.value.creditRows()
             fun focusOn(area: PersonScreenFocus) {
                 uiState.value = uiState.value.copy(
                     currentFocus = area,
@@ -455,41 +449,13 @@ fun PersonScreen(
                                 lazyListState.animateScrollToItem(0)
                             }
                         }
-                        ca.devmesh.seerrtv.ui.focus.DetailsFocusState.Cast -> {
-                            // Prefer KnownFor when available; if not, fall back to Crew
-                            if (viewModel.state.value.combinedCredits?.cast?.isNotEmpty() == true) {
-                                uiState.value = uiState.value.copy(currentFocus = PersonScreenFocus.KnownFor)
-                                // Only scroll if not initial load
-                                if (!isInitialLoad) {
-                                    lazyListState.animateScrollToItem(2)
-                                }
-                            } else if (viewModel.state.value.combinedCredits?.crew.isNullOrEmpty()) {
+                        ca.devmesh.seerrtv.ui.focus.DetailsFocusState.Cast, ca.devmesh.seerrtv.ui.focus.DetailsFocusState.Crew -> {
+                            val wanted = if (f.focus == ca.devmesh.seerrtv.ui.focus.DetailsFocusState.Cast) PersonScreenFocus.KnownFor else PersonScreenFocus.Crew
+                            val rows = viewModel.state.value.creditRows()
+                            uiState.value = uiState.value.copy(
                                 // Nothing of the chosen type: stay where the choice can be changed
-                                uiState.value = uiState.value.copy(currentFocus = PersonScreenFocus.Filter)
-                            } else {
-                                uiState.value = uiState.value.copy(currentFocus = PersonScreenFocus.Crew)
-                                if (!isInitialLoad) {
-                                    lazyListState.animateScrollToItem(3)
-                                }
-                            }
-                        }
-                        ca.devmesh.seerrtv.ui.focus.DetailsFocusState.Crew -> {
-                            if (viewModel.state.value.combinedCredits?.crew?.isNotEmpty() == true) {
-                                uiState.value = uiState.value.copy(currentFocus = PersonScreenFocus.Crew)
-                                if (!isInitialLoad) {
-                                    lazyListState.animateScrollToItem(3)
-                                }
-                            } else if (viewModel.state.value.combinedCredits?.cast?.isNotEmpty() == true) {
-                                uiState.value = uiState.value.copy(currentFocus = PersonScreenFocus.KnownFor)
-                                if (!isInitialLoad) {
-                                    lazyListState.animateScrollToItem(2)
-                                }
-                            } else {
-                                uiState.value = uiState.value.copy(currentFocus = PersonScreenFocus.Top)
-                                if (!isInitialLoad) {
-                                    lazyListState.animateScrollToItem(0)
-                                }
-                            }
+                                currentFocus = wanted.takeIf { it in rows } ?: rows.firstOrNull() ?: PersonScreenFocus.Filter
+                            )
                         }
                         else -> { /* ignore other detail states */ }
                     }
@@ -541,44 +507,34 @@ fun PersonScreen(
                         isFocused = uiState.value.currentFocus == PersonScreenFocus.ReadMore
                     )
                 }
-                if (computedState.hasKnownFor) {
+                viewModelState.creditRows().forEach { row ->
                     item {
+                        val isAppearances = row == PersonScreenFocus.KnownFor
+                        val isFocused = uiState.value.currentFocus == row &&
+                            appFocusManager.currentFocus !is ca.devmesh.seerrtv.ui.focus.AppFocusState.TopBar
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = stringResource(R.string.personScreen_knownFor),
+                            text = stringResource(if (isAppearances) R.string.personScreen_appearances else R.string.personScreen_crew),
                             style = MaterialTheme.typography.headlineMedium,
                             color = Color(0xFFFFFFFF),
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
                         key(viewModelState.creditsType, viewModelState.creditsSort) { // Back to the start of the row for a new choice
-                            KnownForCarousel(
-                                credits = viewModelState.combinedCredits?.cast ?: emptyList(),
-                                imageLoader = imageLoader,
-                                selectedIndex = uiState.value.selectedKnownForIndex,
-                                isFocused = uiState.value.currentFocus == PersonScreenFocus.KnownFor &&
-                                           appFocusManager.currentFocus !is ca.devmesh.seerrtv.ui.focus.AppFocusState.TopBar
-                            )
-                        }
-                    }
-                }
-
-                if (computedState.hasCrew) {
-                    item {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = stringResource(R.string.personScreen_crew),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = Color(0xFFFFFFFF),
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                        key(viewModelState.creditsType, viewModelState.creditsSort) { // Back to the start of the row for a new choice
-                            CrewCarousel(
-                                credits = viewModelState.combinedCredits?.crew ?: emptyList(),
-                                imageLoader = imageLoader,
-                                selectedIndex = uiState.value.selectedCrewIndex,
-                                isFocused = uiState.value.currentFocus == PersonScreenFocus.Crew &&
-                                           appFocusManager.currentFocus !is ca.devmesh.seerrtv.ui.focus.AppFocusState.TopBar
-                            )
+                            if (isAppearances) {
+                                KnownForCarousel(
+                                    credits = viewModelState.combinedCredits?.cast ?: emptyList(),
+                                    imageLoader = imageLoader,
+                                    selectedIndex = uiState.value.selectedKnownForIndex,
+                                    isFocused = isFocused
+                                )
+                            } else {
+                                CrewCarousel(
+                                    credits = viewModelState.combinedCredits?.crew ?: emptyList(),
+                                    imageLoader = imageLoader,
+                                    selectedIndex = uiState.value.selectedCrewIndex,
+                                    isFocused = isFocused
+                                )
+                            }
                         }
                     }
                 }

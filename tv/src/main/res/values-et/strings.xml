@@ -267,7 +267,7 @@
     <string name="personScreen_sortMostVoted">Enim hääli</string>
     <string name="personScreen_sortNewest">Uuemad</string>
     <string name="personScreen_sortOldest">Vanemad</string>
-    <string name="personScreen_knownFor">Tuntud teoste poolest</string>
+    <string name="personScreen_appearances">Osalemised</string>
     <string name="personScreen_personProfile">Isiku profiil</string>
     <string name="personScreen_yearsOld">aastat vana</string>
     

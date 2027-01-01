@@ -97,11 +97,9 @@ fun TopBarController(
                     }
                     baseRoute == "person" -> {
                         if (BuildConfig.DEBUG) {
-                            Log.d("TopBarController", "🔄 handleDown: Returning to Person screen (first available carousel)")
+                            Log.d("TopBarController", "🔄 handleDown: Returning to Person screen (filter row)")
                         }
-                        // Prefer KnownFor (Cast), else Crew
-                        // We can't inspect Person VM here, so we pick Cast by default; screen will remap if Crew is the first available
-                        appFocusManager.setFocus(AppFocusState.DetailsScreen(ca.devmesh.seerrtv.ui.focus.DetailsFocusState.Cast))
+                        appFocusManager.setFocus(AppFocusState.DetailsScreen(ca.devmesh.seerrtv.ui.focus.DetailsFocusState.CreditsFilter))
                     }
                     else -> {
                         if (BuildConfig.DEBUG) {
@@ -344,7 +342,7 @@ fun TopBarController(
                     }
                     baseRoute == "person" -> {
                         if (BuildConfig.DEBUG) Log.d("TopBarController", "🔄 handleBack: Returning to Person screen")
-                        appFocusManager.setFocus(AppFocusState.DetailsScreen(ca.devmesh.seerrtv.ui.focus.DetailsFocusState.Cast))
+                        appFocusManager.setFocus(AppFocusState.DetailsScreen(ca.devmesh.seerrtv.ui.focus.DetailsFocusState.CreditsFilter))
                     }
                     else -> {
                         if (BuildConfig.DEBUG) Log.d("TopBarController", "🔄 handleBack: Unknown route - $currentRoute")

@@ -258,7 +258,7 @@
     <string name="personScreen_sortMostVoted">Meistbewertet</string>
     <string name="personScreen_sortNewest">Neueste</string>
     <string name="personScreen_sortOldest">Älteste</string>
-    <string name="personScreen_knownFor">Bekannt für</string>
+    <string name="personScreen_appearances">Auftritte</string>
     <string name="personScreen_personProfile">Personenprofil</string>
     <string name="personScreen_yearsOld">Jahre</string>
     <!-- Request Action Strings -->

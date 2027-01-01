@@ -258,7 +258,7 @@
     <string name="personScreen_sortMostVoted">Meeste stemmen</string>
     <string name="personScreen_sortNewest">Nieuwste</string>
     <string name="personScreen_sortOldest">Oudste</string>
-    <string name="personScreen_knownFor">Bekend Van</string>
+    <string name="personScreen_appearances">Verschijningen</string>
     <string name="personScreen_personProfile">Persoonsprofiel</string>
     <string name="personScreen_yearsOld">jaar</string>
     <!-- Request Action Strings -->

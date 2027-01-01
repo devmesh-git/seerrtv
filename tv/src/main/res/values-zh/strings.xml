@@ -257,7 +257,7 @@
     <string name="personScreen_sortMostVoted">最多投票</string>
     <string name="personScreen_sortNewest">最新</string>
     <string name="personScreen_sortOldest">最早</string>
-    <string name="personScreen_knownFor">代表作品</string>
+    <string name="personScreen_appearances">参演作品</string>
     <string name="personScreen_personProfile">人物简介</string>
     <string name="personScreen_yearsOld">岁</string>
     <!-- Request Action Strings -->
