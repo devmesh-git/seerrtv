@@ -256,6 +256,9 @@
     <string name="personScreen_born">Né(e)</string>
     <string name="personScreen_crew">Équipe</string>
     <string name="personScreen_filterAll">Tout</string>
+    <string name="personScreen_sortMostVoted">Plus votés</string>
+    <string name="personScreen_sortNewest">Plus récents</string>
+    <string name="personScreen_sortOldest">Plus anciens</string>
     <string name="personScreen_knownFor">Connu Pour</string>
     <string name="personScreen_personProfile">Profil de la personne</string>
     <string name="personScreen_yearsOld">ans</string>

@@ -35,4 +35,20 @@ class CreditsShownForTest {
         assertEquals(emptyList<CreditItem>(), credits.shownFor(MediaType.MOVIE).crew)
         assertEquals(listOf("tv" to 1, "tv" to 2), credits.shownFor(MediaType.TV).cast.titles())
     }
+
+    @Test
+    fun `date orders mix movies and series and leave undated titles last`() {
+        val dated = CombinedCredits(
+            id = 1,
+            cast = listOf(
+                CreditItem(id = 1, mediaType = "movie", releaseDate = ""),
+                CreditItem(id = 2, mediaType = "movie", releaseDate = "1994-07-06"),
+                CreditItem(id = 3, mediaType = "tv", firstAirDate = "2021-12-19"),
+                CreditItem(id = 4, mediaType = "movie", releaseDate = "2004-06-17")
+            ),
+            crew = emptyList()
+        )
+        assertEquals(listOf(3, 4, 2, 1), dated.shownFor(null, CreditsSort.NEWEST).cast.map { it.id })
+        assertEquals(listOf(2, 4, 3, 1), dated.shownFor(null, CreditsSort.OLDEST).cast.map { it.id })
+    }
 }

@@ -1,6 +1,7 @@
 package ca.devmesh.seerrtv.ui
 
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ca.devmesh.seerrtv.model.CombinedCredits
 import ca.devmesh.seerrtv.model.CreditItem
+import ca.devmesh.seerrtv.model.CreditsSort
 import ca.devmesh.seerrtv.model.MediaType
 import ca.devmesh.seerrtv.model.PersonDetails
 import ca.devmesh.seerrtv.navigation.LocalNavController
@@ -59,6 +61,7 @@ enum class PersonScreenFocus { Top, Filter, ReadMore, KnownFor, Crew }
 
 /** The choices of the credits filter, in order; null is "all". */
 private val creditsTypes = listOf(null, MediaType.MOVIE, MediaType.TV)
+private val lastChoice = creditsTypes.size + CreditsSort.entries.size - 1
 
 private fun logPerson(message: String) {
     Log.d("PersonScreen", message)
@@ -68,6 +71,7 @@ private data class UiPersonScreenState(
     val currentFocus: PersonScreenFocus = PersonScreenFocus.Top,
     val selectedKnownForIndex: Int = 0,
     val selectedCrewIndex: Int = 0,
+    val focusedChoice: Int = 0, // In the filter row: creditsTypes, then CreditsSort
     val isFullBiographyShown: Boolean = false,
     val hasFocusBeenRequested: Boolean = false,
     val hasEmptyBiography: Boolean = false
@@ -320,7 +324,10 @@ fun PersonScreen(
                 PersonScreenFocus.Crew.takeIf { hasCrewNow() }
             )
             fun focusOn(area: PersonScreenFocus) {
-                uiState.value = uiState.value.copy(currentFocus = area)
+                uiState.value = uiState.value.copy(
+                    currentFocus = area,
+                    focusedChoice = creditsTypes.indexOf(viewModel.state.value.creditsType)
+                )
                 appFocusManager.setFocus(ca.devmesh.seerrtv.ui.focus.AppFocusState.DetailsScreen(when (area) {
                     PersonScreenFocus.Top -> ca.devmesh.seerrtv.ui.focus.DetailsFocusState.Overview
                     PersonScreenFocus.Filter -> ca.devmesh.seerrtv.ui.focus.DetailsFocusState.CreditsFilter
@@ -330,9 +337,17 @@ fun PersonScreen(
                 }))
             }
             fun moveFilter(step: Int) {
-                val index = creditsTypes.indexOf(viewModel.state.value.creditsType) + step
-                if (index !in creditsTypes.indices) return
-                viewModel.setCreditsType(creditsTypes[index])
+                val choice = (uiState.value.focusedChoice + step).coerceIn(0, lastChoice)
+                uiState.value = uiState.value.copy(focusedChoice = choice)
+            }
+            fun applyChoice() {
+                val shown = viewModel.state.value
+                val choice = uiState.value.focusedChoice
+                if (choice < creditsTypes.size) {
+                    viewModel.setCreditsView(creditsTypes[choice], shown.creditsSort)
+                } else {
+                    viewModel.setCreditsView(shown.creditsType, CreditsSort.entries[choice - creditsTypes.size])
+                }
                 uiState.value = uiState.value.copy(selectedKnownForIndex = 0, selectedCrewIndex = 0)
             }
             val config = ca.devmesh.seerrtv.ui.focus.createPersonScreenDpadConfig(
@@ -401,7 +416,7 @@ fun PersonScreen(
                                 handleMediaSelection(credit.id.toString(), credit.mediaType)
                             }
                         }
-                        PersonScreenFocus.Filter -> { /* Left and Right already apply the choice */ }
+                        PersonScreenFocus.Filter -> applyChoice()
                         PersonScreenFocus.Top -> {
                             handleBack()
                         }
@@ -509,8 +524,9 @@ fun PersonScreen(
                     details = viewModelState.personDetails,
                     imageLoader = imageLoader,
                     creditsType = viewModelState.creditsType,
-                    isFilterFocused = uiState.value.currentFocus == PersonScreenFocus.Filter &&
-                               appFocusManager.currentFocus !is ca.devmesh.seerrtv.ui.focus.AppFocusState.TopBar
+                    creditsSort = viewModelState.creditsSort,
+                    focusedChoice = uiState.value.focusedChoice.takeIf { uiState.value.currentFocus == PersonScreenFocus.Filter &&
+                               appFocusManager.currentFocus !is ca.devmesh.seerrtv.ui.focus.AppFocusState.TopBar }
                 )
             }
 
@@ -534,7 +550,7 @@ fun PersonScreen(
                             color = Color(0xFFFFFFFF),
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
-                        key(viewModelState.creditsType) { // Back to the start of the row for a new choice
+                        key(viewModelState.creditsType, viewModelState.creditsSort) { // Back to the start of the row for a new choice
                             KnownForCarousel(
                                 credits = viewModelState.combinedCredits?.cast ?: emptyList(),
                                 imageLoader = imageLoader,
@@ -555,7 +571,7 @@ fun PersonScreen(
                             color = Color(0xFFFFFFFF),
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
-                        key(viewModelState.creditsType) { // Back to the start of the row for a new choice
+                        key(viewModelState.creditsType, viewModelState.creditsSort) { // Back to the start of the row for a new choice
                             CrewCarousel(
                                 credits = viewModelState.combinedCredits?.crew ?: emptyList(),
                                 imageLoader = imageLoader,
@@ -690,7 +706,8 @@ fun PersonDetailsSection(
     details: PersonDetails?,
     imageLoader: ImageLoader,
     creditsType: MediaType?,
-    isFilterFocused: Boolean
+    creditsSort: CreditsSort,
+    focusedChoice: Int?
 ) {
     Row(
         modifier = Modifier
@@ -745,41 +762,65 @@ fun PersonDetailsSection(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                CreditsFilterRow(creditsType, isFilterFocused)
+                CreditsFilterRow(creditsType, creditsSort, focusedChoice)
             }
         }
     }
 }
 
 @Composable
-private fun CreditsFilterRow(selectedType: MediaType?, isFocused: Boolean) {
-    Row(
+private fun CreditsFilterRow(type: MediaType?, sort: CreditsSort, focusedChoice: Int?) {
+    FlowRow( // Wraps where a language needs more room
         horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.padding(start = 5.dp, top = 12.dp, bottom = 5.dp) // Room for the focus ring
     ) {
-        creditsTypes.forEach { type ->
-            val isSelected = type == selectedType
-            Text(
-                text = stringResource(
-                    when (type) {
-                        null -> R.string.personScreen_filterAll
-                        MediaType.MOVIE -> R.string.browse_movies
-                        MediaType.TV -> R.string.browse_series
-                    }
-                ),
-                color = Color.White,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier
-                    .semantics { selected = isSelected }
-                    .focusRing(isFocused && isSelected, 16.dp)
-                    .background(
-                        if (isSelected) Color(0xFF4F46E5) else Color(0xFF1F2937),
-                        RoundedCornerShape(16.dp)
-                    )
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+        creditsTypes.forEachIndexed { index, choice ->
+            CreditsChip(
+                text = when (choice) {
+                    null -> R.string.personScreen_filterAll
+                    MediaType.MOVIE -> R.string.browse_movies
+                    MediaType.TV -> R.string.browse_series
+                },
+                isSelected = choice == type,
+                isFocused = index == focusedChoice
+            )
+        }
+        Text(
+            text = stringResource(R.string.sort_title),
+            color = Color.White,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(start = 12.dp, top = 6.dp)
+        )
+        CreditsSort.entries.forEachIndexed { index, choice ->
+            CreditsChip(
+                text = when (choice) {
+                    CreditsSort.MOST_VOTED -> R.string.personScreen_sortMostVoted
+                    CreditsSort.NEWEST -> R.string.personScreen_sortNewest
+                    CreditsSort.OLDEST -> R.string.personScreen_sortOldest
+                },
+                isSelected = choice == sort,
+                isFocused = creditsTypes.size + index == focusedChoice
             )
         }
     }
+}
+
+@Composable
+private fun CreditsChip(@StringRes text: Int, isSelected: Boolean, isFocused: Boolean) {
+    Text(
+        text = stringResource(text),
+        color = Color.White,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier
+            .semantics { selected = isSelected }
+            .focusRing(isFocused, 16.dp)
+            .background(
+                if (isSelected) Color(0xFF4F46E5) else Color(0xFF1F2937),
+                RoundedCornerShape(16.dp)
+            )
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+    )
 }
 
 fun calculateAge(birthdate: String?): Int? {

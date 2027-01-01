@@ -10,13 +10,13 @@
 
 - When this option is on in Seerr, SeerrTV now leaves out titles that have already been requested, as it already does for available and blocklisted ones. Requested in #28.
 
-### Added: Movies or series only on an actor's page
+### Added: Filter and sort an actor's titles
 
-- Choose All, Movies or Series at the top of an actor's or crew member's page, as in the Seerr web app. Left and Right change the choice. Requested in #29.
+- At the top of an actor's or crew member's page, choose All, Movies or Series as in the Seerr web app, and sort by Most Voted, Newest or Oldest. Requested in #29.
 
 ### Changed: An actor's best-known titles come first
 
-- Titles on an actor's or crew member's page are now ordered like the Seerr web app, with the most-voted first instead of the newest. Someone with several roles in one title is listed once, with all the roles.
+- Titles on an actor's or crew member's page are now ordered like the Seerr web app, with the most-voted first. Choose Newest for the previous order. Someone with several roles in one title is listed once, with all the roles.
 
 ### Fixed: Sorting series by title
 

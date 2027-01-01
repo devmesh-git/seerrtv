@@ -264,6 +264,9 @@
     <string name="personScreen_born">Born</string>
     <string name="personScreen_crew">Crew</string>
     <string name="personScreen_filterAll">All</string>
+    <string name="personScreen_sortMostVoted">Most Voted</string>
+    <string name="personScreen_sortNewest">Newest</string>
+    <string name="personScreen_sortOldest">Oldest</string>
     <string name="personScreen_knownFor">Known For</string>
     <string name="personScreen_personProfile">Person profile</string>
     <string name="personScreen_yearsOld">years</string>

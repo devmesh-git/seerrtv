@@ -38,20 +38,30 @@ data class CreditItem(
     val mediaInfo: MediaInfo? = null
 )
 
+enum class CreditsSort { MOST_VOTED, NEWEST, OLDEST }
+
 /**
- * The credits as Seerr's person page lists them: only [type] (null for all), one entry per title with
- * its roles joined, and the titles with the most votes first.
+ * The credits as a person page lists them: only [type] (null for all), one entry per title with its
+ * roles joined. Most voted first is Seerr's own order. Titles without a date come last in both date orders.
  */
-fun CombinedCredits.shownFor(type: MediaType?): CombinedCredits = copy(
-    cast = cast.perTitle(type).map { roles -> roles.first().copy(character = roles.joinRoles { it.character }) },
-    crew = crew.perTitle(type).map { roles -> roles.first().copy(job = roles.joinRoles { it.job }) }
+fun CombinedCredits.shownFor(type: MediaType?, sort: CreditsSort = CreditsSort.MOST_VOTED): CombinedCredits = copy(
+    cast = cast.perTitle(type, sort).map { roles -> roles.first().copy(character = roles.joinRoles { it.character }) },
+    crew = crew.perTitle(type, sort).map { roles -> roles.first().copy(job = roles.joinRoles { it.job }) }
 )
 
-private fun List<CreditItem>.perTitle(type: MediaType?): List<List<CreditItem>> =
+private fun List<CreditItem>.perTitle(type: MediaType?, sort: CreditsSort): List<List<CreditItem>> =
     filter { type == null || it.mediaType.equals(type.name, ignoreCase = true) }
         .groupBy { it.mediaType to it.id } // a movie and a series can share an id
         .values
-        .sortedByDescending { it.first().voteCount ?: 0 }
+        .sortedWith(when (sort) {
+            CreditsSort.MOST_VOTED -> compareByDescending { it.first().voteCount ?: 0 }
+            CreditsSort.NEWEST -> compareBy(nullsLast(reverseOrder())) { it.first().date }
+            CreditsSort.OLDEST -> compareBy(nullsLast()) { it.first().date }
+        })
+
+/** ISO dates, so text order is date order. */
+private val CreditItem.date: String?
+    get() = (if (mediaType.equals(MediaType.TV.name, ignoreCase = true)) firstAirDate else releaseDate)?.ifBlank { null }
 
 private fun List<CreditItem>.joinRoles(role: (CreditItem) -> String?): String =
     mapNotNull(role).filter { it.isNotBlank() }.distinct().joinToString(", ")

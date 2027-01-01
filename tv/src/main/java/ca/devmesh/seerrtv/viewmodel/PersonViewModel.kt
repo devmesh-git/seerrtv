@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import ca.devmesh.seerrtv.data.ApiResult
 import ca.devmesh.seerrtv.data.SeerrApiService
 import ca.devmesh.seerrtv.model.CombinedCredits
+import ca.devmesh.seerrtv.model.CreditsSort
 import ca.devmesh.seerrtv.model.MediaType
 import ca.devmesh.seerrtv.model.PersonDetails
 import ca.devmesh.seerrtv.model.shownFor
@@ -25,7 +26,8 @@ data class PersonScreenState(
     val personDetails: PersonDetails? = null,
     val allCredits: CombinedCredits? = null, // As the server sent them
     val creditsType: MediaType? = null, // Movies or series only; null for all
-    val combinedCredits: CombinedCredits? = null, // What the page shows: allCredits for creditsType
+    val creditsSort: CreditsSort = CreditsSort.MOST_VOTED,
+    val combinedCredits: CombinedCredits? = null, // What the page shows: allCredits for creditsType, in creditsSort order
     val isLoading: Boolean = false,
     val error: String? = null,
     val showAuthenticationError: Boolean = false,
@@ -55,10 +57,11 @@ class PersonViewModel @Inject constructor(
         ) }
     }
 
-    fun setCreditsType(type: MediaType?) {
+    fun setCreditsView(type: MediaType?, sort: CreditsSort) {
         _state.update { it.copy(
             creditsType = type,
-            combinedCredits = it.allCredits?.shownFor(type),
+            creditsSort = sort,
+            combinedCredits = it.allCredits?.shownFor(type, sort),
             selectedKnownForIndex = 0,
             selectedCrewIndex = 0
         ) }
@@ -122,6 +125,7 @@ class PersonViewModel @Inject constructor(
                     allCredits = null,
                     combinedCredits = null,
                     creditsType = if (it.currentPersonId == personId) it.creditsType else null,
+                    creditsSort = if (it.currentPersonId == personId) it.creditsSort else CreditsSort.MOST_VOTED,
                     // Preserve UI state if this is the same person, reset otherwise
                     selectedKnownForIndex = if (it.currentPersonId == personId) currentKnownForIndex else 0,
                     selectedCrewIndex = if (it.currentPersonId == personId) currentCrewIndex else 0,
@@ -168,7 +172,7 @@ class PersonViewModel @Inject constructor(
                             is ApiResult.Success -> {
                                 newState = newState.copy(
                                     allCredits = creditsResult.data,
-                                    combinedCredits = creditsResult.data.shownFor(newState.creditsType),
+                                    combinedCredits = creditsResult.data.shownFor(newState.creditsType, newState.creditsSort),
                                     isDataLoaded = newState.personDetails != null // Only mark as loaded if we have both
                                 )
                                 Log.d("PersonViewModel", "Successfully loaded combined credits for ID: $personId")

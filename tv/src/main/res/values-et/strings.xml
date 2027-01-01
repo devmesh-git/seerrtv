@@ -264,6 +264,9 @@
     <string name="personScreen_born">Sündinud</string>
     <string name="personScreen_crew">Meeskond</string>
     <string name="personScreen_filterAll">Kõik</string>
+    <string name="personScreen_sortMostVoted">Enim hääli</string>
+    <string name="personScreen_sortNewest">Uuemad</string>
+    <string name="personScreen_sortOldest">Vanemad</string>
     <string name="personScreen_knownFor">Tuntud teoste poolest</string>
     <string name="personScreen_personProfile">Isiku profiil</string>
     <string name="personScreen_yearsOld">aastat vana</string>

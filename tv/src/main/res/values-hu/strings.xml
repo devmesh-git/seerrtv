@@ -264,6 +264,9 @@
     <string name="personScreen_born">Született</string>
     <string name="personScreen_crew">Stáb</string>
     <string name="personScreen_filterAll">Mind</string>
+    <string name="personScreen_sortMostVoted">Legtöbb szavazat</string>
+    <string name="personScreen_sortNewest">Legújabb</string>
+    <string name="personScreen_sortOldest">Legrégebbi</string>
     <string name="personScreen_knownFor">Ismert szerepei</string>
     <string name="personScreen_personProfile">Személy profilja</string>
     <string name="personScreen_yearsOld">év</string>

@@ -266,6 +266,9 @@
     <string name="personScreen_born">Дата рождения</string>
     <string name="personScreen_crew">Съёмочная группа</string>
     <string name="personScreen_filterAll">Все</string>
+    <string name="personScreen_sortMostVoted">По голосам</string>
+    <string name="personScreen_sortNewest">Новые</string>
+    <string name="personScreen_sortOldest">Старые</string>
     <string name="personScreen_knownFor">Известен по</string>
     <string name="personScreen_personProfile">Профиль персоны</string>
     <string name="personScreen_yearsOld">лет</string>
