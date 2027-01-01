@@ -538,6 +538,8 @@ fun PersonScreen(
                         }
                     }
                 }
+                // Lets the last row scroll all the way up too, instead of stopping with content under the top bar
+                item { Spacer(modifier = Modifier.fillParentMaxHeight()) }
             }
 
             if (viewModelState.isLoading) {

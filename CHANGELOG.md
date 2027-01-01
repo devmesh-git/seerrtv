@@ -32,6 +32,10 @@
 
 - After opening a title from the Crew row, Back went to the Known For row (now Appearances). It now returns to the title you opened.
 
+### Fixed: Posters behind the clock on an actor's page
+
+- With the lower row of titles selected, the posters above it showed behind the clock and the top buttons. Each row now moves fully to the top of the page when you reach it.
+
 ### Fixed: Title details jumped when scrolling down to the cast
 
 - **Symptom** – On titles with many tags or a long list of studios, one press of Down moved almost a full screen, so part of the page was never shown.
