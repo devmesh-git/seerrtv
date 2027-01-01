@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.stringResource
 import ca.devmesh.seerrtv.R
 import ca.devmesh.seerrtv.model.BrowseModels
-import ca.devmesh.seerrtv.model.MediaType
 import ca.devmesh.seerrtv.util.SafeKeyEventHandler
 import ca.devmesh.seerrtv.util.SharedPreferencesUtil
 import ca.devmesh.seerrtv.ui.KeyUtils

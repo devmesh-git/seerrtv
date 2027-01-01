@@ -673,24 +673,4 @@ class SeerrViewModel @Inject constructor(
             Log.d(TAG, message)
         }
     }
-
-    private fun handleApiError(exception: Exception, statusCode: Int? = null): Boolean {
-        val isAuthError = when {
-            statusCode == 401 -> true
-            statusCode == 403 -> true
-            exception.message?.contains("Unauthorized", ignoreCase = true) == true -> true
-            exception.message?.contains("Forbidden", ignoreCase = true) == true -> true
-            else -> false
-        }
-
-        if (isAuthError) {
-            logError("Authentication error occurred: ${exception.message}")
-            authErrorState.showError()
-        } else {
-            logError("API error occurred: ${exception.message}", exception)
-        }
-
-        return isAuthError
-    }
-
 }
