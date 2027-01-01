@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.dp
 import ca.devmesh.seerrtv.ui.components.detailsButtons
 import ca.devmesh.seerrtv.ui.components.buttonOnNextLine
 import ca.devmesh.seerrtv.ui.components.MediaDetailsTitle
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sign
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.geometry.Offset
@@ -868,6 +870,7 @@ fun MediaDetails(
                 FocusArea.CAST -> stateManager.selectedCastIndex = returnState.activeCarouselIndex
                 FocusArea.CREW -> stateManager.selectedCrewIndex = returnState.activeCarouselIndex
                 FocusArea.TAGS -> stateManager.selectedTagIndex = returnState.activeCarouselIndex
+                FocusArea.STUDIOS -> stateManager.selectedStudioIndex = returnState.activeCarouselIndex
                 FocusArea.SIMILAR_MEDIA -> stateManager.selectedSimilarMediaIndex = returnState.activeCarouselIndex
             }
             
@@ -979,53 +982,121 @@ fun MediaDetails(
                 val buttonCenters = remember { mutableMapOf<Int, Offset>() }
                 val sections = remember { mutableMapOf<Int, LayoutCoordinates>() }
                 val scrollContent = remember { arrayOfNulls<LayoutCoordinates>(1) }
-                fun sectionTop(area: Int): Int {
-                    val content = scrollContent[0]?.takeIf { it.isAttached } ?: return 0
-                    val section = sections[area]?.takeIf { it.isAttached } ?: return 0
-                    return content.localPositionOf(section, Offset.Zero).y.roundToInt()
+                val studioRows = remember { mutableMapOf<Int, LayoutCoordinates>() }
+                val studios = remember(media) { media.studioLinks() }
+                /** Top and bottom of something on the screen, measured from the top of the page. */
+                fun LayoutCoordinates?.span(): IntRange? {
+                    val content = scrollContent[0]?.takeIf { it.isAttached } ?: return null
+                    if (this?.isAttached != true) return null
+                    val top = content.localPositionOf(this, Offset.Zero).y.roundToInt()
+                    return top..top + size.height
+                }
+
+                val density = LocalDensity.current
+                fun tagSpan(index: Int): IntRange? {
+                    val tags = sections[FocusArea.TAGS].span() ?: return null
+                    val top = tags.first +
+                            (stateManager.tagPositions.firstOrNull { it.first == index }?.second?.toInt() ?: 0)
+                    return top..top + with(density) { 32.dp.roundToPx() }
+                }
+
+                /** Scroll position that shows [area], at its selected [index], with the least movement. */
+                fun scrollFor(area: Int, index: Int = 0): Int {
+                    val span = when (area) {
+                        FocusArea.OVERVIEW, in FocusArea.ACTION_BUTTONS -> return 0
+                        FocusArea.SIMILAR_MEDIA -> return scrollState.maxValue
+                        // Nothing focusable follows, so show the end of the page
+                        FocusArea.CREW if !stateManager.hasSimilarMedia -> return scrollState.maxValue
+                        FocusArea.TAGS -> tagSpan(index)
+                        FocusArea.STUDIOS -> studioRows[index].span()
+                        else -> sections[area].span()
+                    } ?: return scrollState.value
+                    return revealScroll(
+                        current = scrollState.value,
+                        viewport = scrollState.viewportSize,
+                        top = span.first,
+                        bottom = span.last,
+                        margin = with(density) { 24.dp.roundToPx() },
+                        max = scrollState.maxValue
+                    )
+                }
+
+                /**
+                 * Moves the highlight to [area], unless it is more than a screen away. Then it only
+                 * scrolls towards it, so that a long overview, tag list or facts box in between is
+                 * shown and not jumped over; the next press carries on from there.
+                 */
+                fun moveTo(area: Int, index: Int = 0) {
+                    val distance = scrollFor(area, index) - scrollState.value
+                    val screen = scrollState.viewportSize
+                    if (abs(distance) > screen - with(density) { 48.dp.roundToPx() }) {
+                        coroutineScope.launch {
+                            scrollState.animateScrollToCompat(scrollState.value + distance.sign * screen / 2)
+                        }
+                        return
+                    }
+                    when (area) {
+                        FocusArea.TAGS -> stateManager.selectedTagIndex = index
+                        FocusArea.STUDIOS -> stateManager.selectedStudioIndex = index
+                        FocusArea.CAST -> stateManager.selectedCastIndex = index
+                        FocusArea.CREW -> stateManager.selectedCrewIndex = index
+                        FocusArea.SIMILAR_MEDIA -> stateManager.selectedSimilarMediaIndex = index
+                    }
+                    stateManager.currentFocusArea = area
                 }
 
                 // The button Up returns to from the content below
                 var lastFocusedButton by rememberSaveable { mutableIntStateOf(FocusArea.NONE) }
 
+                fun focusFirstCarousel() {
+                    when {
+                        stateManager.hasCast -> moveTo(FocusArea.CAST)
+                        stateManager.hasCrew -> moveTo(FocusArea.CREW)
+                        stateManager.hasSimilarMedia -> moveTo(FocusArea.SIMILAR_MEDIA)
+                    }
+                }
+
                 /** Moves to the topmost focusable section below the buttons, if there is one. */
                 fun focusFirstSection() {
                     when {
-                        stateManager.hasTags -> {
-                            stateManager.selectedTagIndex = 0
-                            stateManager.currentFocusArea = FocusArea.TAGS
-                        }
-
-                        stateManager.hasCast -> {
-                            stateManager.selectedCastIndex = 0
-                            stateManager.currentFocusArea = FocusArea.CAST
-                        }
-
-                        stateManager.hasCrew -> {
-                            stateManager.selectedCrewIndex = 0
-                            stateManager.currentFocusArea = FocusArea.CREW
-                        }
-
-                        stateManager.hasSimilarMedia -> {
-                            stateManager.selectedSimilarMediaIndex = 0
-                            stateManager.currentFocusArea = FocusArea.SIMILAR_MEDIA
-                        }
+                        stateManager.hasTags -> moveTo(FocusArea.TAGS)
+                        studios.isNotEmpty() -> moveTo(FocusArea.STUDIOS)
+                        else -> focusFirstCarousel()
                     }
                 }
 
                 fun focusButtonsFromBelow() {
-                    stateManager.currentFocusArea = lastFocusedButton.takeIf { it in buttonFocusOrder }
-                        ?: buttonFocusOrder.lastOrNull() ?: FocusArea.OVERVIEW
+                    moveTo(
+                        lastFocusedButton.takeIf { it in buttonFocusOrder }
+                            ?: buttonFocusOrder.lastOrNull() ?: FocusArea.OVERVIEW
+                    )
                 }
 
-                /** Up from the topmost carousel: the last line of tags, or the buttons. */
+                /** Up from the topmost carousel: the last line of tags, the last studio, or the buttons. */
                 fun focusAboveCarousels() {
-                    if (stateManager.hasTags) {
-                        stateManager.selectedTagIndex = stateManager.leftmostTags.lastOrNull() ?: 0
-                        stateManager.currentFocusArea = FocusArea.TAGS
-                    } else {
-                        focusButtonsFromBelow()
+                    when {
+                        stateManager.hasTags ->
+                            moveTo(FocusArea.TAGS, stateManager.leftmostTags.lastOrNull() ?: 0)
+                        studios.isNotEmpty() -> moveTo(FocusArea.STUDIOS, studios.lastIndex)
+                        else -> focusButtonsFromBelow()
                     }
+                }
+
+                /** Right from the end of a line of tags: the studio beside it, or the closest one. */
+                fun focusStudioBesideTag() {
+                    val tagTop = tagSpan(stateManager.selectedTagIndex)?.first ?: 0
+                    moveTo(
+                        FocusArea.STUDIOS,
+                        studios.indices.minBy { abs((studioRows[it].span()?.first ?: 0) - tagTop) }
+                    )
+                }
+
+                /** Left from a studio: the end of the line of tags beside it, or the closest one. */
+                fun focusTagBesideStudio() {
+                    val studioTop = studioRows[stateManager.selectedStudioIndex].span()?.first ?: 0
+                    val tags = stateManager.leftmostTags
+                    val line = tags.indices.minByOrNull { abs((tagSpan(tags[it])?.first ?: 0) - studioTop) } ?: return
+                    moveTo(FocusArea.TAGS, (tags.getOrNull(line + 1) ?: media.keywords.orEmpty().size) - 1)
                 }
 
                 // Note: returnState.isPending restoration is now handled by initialFocusRestored mechanism above
@@ -1287,6 +1358,14 @@ fun MediaDetails(
                                 }
                             }
 
+                            FocusArea.STUDIOS -> {
+                                if (stateManager.selectedStudioIndex > 0) {
+                                    stateManager.selectedStudioIndex--
+                                } else {
+                                    focusButtonsFromBelow()
+                                }
+                            }
+
                             FocusArea.CAST -> {
                                 focusAboveCarousels()
                             }
@@ -1378,17 +1457,15 @@ fun MediaDetails(
                                             (media.keywords?.size ?: 0) - 1
                                         )
                                 } else {
-                                    // Bottom row of tags: on to the first carousel
-                                    if (stateManager.hasCast) {
-                                        stateManager.currentFocusArea = FocusArea.CAST
-                                        stateManager.selectedCastIndex = 0
-                                    } else if (stateManager.hasCrew) {
-                                        stateManager.currentFocusArea = FocusArea.CREW
-                                        stateManager.selectedCrewIndex = 0
-                                    } else if (stateManager.hasSimilarMedia) {
-                                        stateManager.currentFocusArea = FocusArea.SIMILAR_MEDIA
-                                        stateManager.selectedSimilarMediaIndex = 0
-                                    }
+                                    focusFirstCarousel()
+                                }
+                            }
+
+                            FocusArea.STUDIOS -> {
+                                if (stateManager.selectedStudioIndex < studios.lastIndex) {
+                                    stateManager.selectedStudioIndex++
+                                } else {
+                                    focusFirstCarousel()
                                 }
                             }
 
@@ -1422,6 +1499,8 @@ fun MediaDetails(
                                     stateManager.selectedTagIndex--
                                 }
                             }
+
+                            FocusArea.STUDIOS -> if (stateManager.hasTags) focusTagBesideStudio()
 
                             FocusArea.CAST -> {
                                 if (stateManager.selectedCastIndex > 0) {
@@ -1460,10 +1539,12 @@ fun MediaDetails(
                             }
 
                             FocusArea.TAGS -> {
-                                if (stateManager.selectedTagIndex < (media.keywords?.size
-                                        ?: 0) - 1
-                                ) {
-                                    stateManager.selectedTagIndex++
+                                val next = stateManager.selectedTagIndex + 1
+                                val isLineEnd = next in stateManager.leftmostTags ||
+                                        next >= (media.keywords?.size ?: 0)
+                                when {
+                                    isLineEnd && studios.isNotEmpty() -> focusStudioBesideTag()
+                                    next < (media.keywords?.size ?: 0) -> stateManager.selectedTagIndex = next
                                 }
                             }
 
@@ -1583,6 +1664,20 @@ fun MediaDetails(
                                     Log.d(
                                         "MediaDetails",
                                         "⏸️ Enter key ignored for CREW (navigation: ${timeSinceNavigation}ms < 300ms)"
+                                    )
+                                }
+                            }
+
+                            FocusArea.STUDIOS -> {
+                                studios.getOrNull(stateManager.selectedStudioIndex)?.let { studio ->
+                                    returnState = returnState.copy(
+                                        isPending = true,
+                                        focusArea = FocusArea.STUDIOS,
+                                        activeCarouselIndex = stateManager.selectedStudioIndex,
+                                        scrollOffset = scrollState.value
+                                    )
+                                    navigationManager.navigateToMediaDiscovery(
+                                        studio.type, studio.id.toString(), studio.name, studio.logoPath ?: ""
                                     )
                                 }
                             }
@@ -2064,6 +2159,8 @@ fun MediaDetails(
                                 onTagPositionsUpdated = { stateManager.tagPositions = it },
                                 onSectionPlaced = { area, coordinates -> sections[area] = coordinates },
                                 selectedTagIndex = stateManager.selectedTagIndex,
+                                selectedStudioIndex = stateManager.selectedStudioIndex,
+                                onStudioPlaced = { index, coordinates -> studioRows[index] = coordinates },
                                 modifier = Modifier.padding(top = 23.dp)
                             )
                         }
@@ -2092,81 +2189,31 @@ fun MediaDetails(
 
                     PinnedDetailsTitle(media = media, visible = titleScrolledAway)
                 }
-                val density = LocalDensity.current
-                /** Scroll position that puts a section's heading just below the top bar. */
-                fun sectionScroll(area: Int): Int =
-                    (sectionTop(area) - with(density) { 16.dp.roundToPx() })
-                        .coerceIn(0, scrollState.maxValue)
-
                 // Scroll the screen to keep the highlighted area visible
                 LaunchedEffect(
                     stateManager.currentFocusArea,
                     stateManager.selectedTagIndex,
+                    stateManager.selectedStudioIndex,
                     stateManager.compositionTrigger,
                     stateManager.isCompositionReady
                 ) {
                     if (!stateManager.isCompositionReady) return@LaunchedEffect
                     // Skip auto-scroll during state restoration to preserve manually restored scroll position
                     if (returnState.isPending || hasJustRestored) return@LaunchedEffect
-                    when (stateManager.currentFocusArea) {
-                        FocusArea.OVERVIEW,
-                        in FocusArea.ACTION_BUTTONS -> scrollState.animateScrollToCompat(0)
-
-                        // Scroll only as far as it takes to show the whole selected tag
-                        FocusArea.TAGS -> {
-                            val rowTop = sectionTop(FocusArea.TAGS) + (stateManager.tagPositions
-                                .firstOrNull { it.first == stateManager.selectedTagIndex }
-                                ?.second?.toInt() ?: 0)
-                            val margin = with(density) { 24.dp.roundToPx() }
-                            val rowHeight = with(density) { 32.dp.roundToPx() }
-                            // The buttons and first tag line fit together on most titles: go back up
-                            val lowest = rowTop + rowHeight + margin - scrollState.viewportSize
-                            val target = lowest.coerceIn(0, scrollState.maxValue)
-                            scrollState.animateScrollToCompat(target)
+                    val area = stateManager.currentFocusArea
+                    if (area == FocusArea.NONE) return@LaunchedEffect
+                    val target = scrollFor(
+                        area,
+                        when (area) {
+                            FocusArea.TAGS -> stateManager.selectedTagIndex
+                            FocusArea.STUDIOS -> stateManager.selectedStudioIndex
+                            else -> 0
                         }
-
-                        FocusArea.CAST -> {
-                            scrollState.animateScrollToCompat(sectionScroll(FocusArea.CAST))
-                        }
-
-                            FocusArea.CREW -> {
-                                if (stateManager.hasSimilarMedia) {
-                                    val target = sectionScroll(FocusArea.CREW)
-                                    scrollState.animateScrollToCompat(target)
-                                    // Save the scroll position after auto-scroll completes
-                                    if (!returnState.isPending) {
-                                        returnState = returnState.copy(
-                                            scrollOffset = target
-                                        )
-                                        // Debug logging removed to reduce instruction count
-                                    }
-                                } else {
-                                    // If Similar section is not visible, crew is the last section
-                                    scrollState.animateScrollToCompat(scrollState.maxValue)
-                                    // Save the scroll position after auto-scroll completes
-                                    if (!returnState.isPending) {
-                                        returnState = returnState.copy(
-                                            scrollOffset = scrollState.maxValue
-                                        )
-                                        // Debug logging removed to reduce instruction count
-                                    }
-                                }
-                            }
-
-                        // Similar media is at the bottom
-                        FocusArea.SIMILAR_MEDIA -> {
-                            scrollState.animateScrollToCompat(scrollState.maxValue)
-                            // Save the scroll position after auto-scroll completes
-                            if (!returnState.isPending) {
-                                returnState = returnState.copy(
-                                    scrollOffset = scrollState.maxValue
-                                )
-                                // Debug logging removed to reduce instruction count
-                            }
-                        }
-
-                        else -> { /* no-op */
-                        }
+                    )
+                    scrollState.animateScrollToCompat(target)
+                    // Crew and similar titles return to this position from the page they open
+                    if (!returnState.isPending && (area == FocusArea.CREW || area == FocusArea.SIMILAR_MEDIA)) {
+                        returnState = returnState.copy(scrollOffset = target)
                     }
                 }
 

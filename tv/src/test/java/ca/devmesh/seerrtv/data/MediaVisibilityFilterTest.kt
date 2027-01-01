@@ -24,8 +24,9 @@ class MediaVisibilityFilterTest {
     private fun visibility(
         permissions: Int = Permission.REQUEST.value,
         hideAvailable: Boolean = false,
-        hideBlocklisted: Boolean = false
-    ) = MediaVisibility(permissions, hideAvailable, hideBlocklisted)
+        hideBlocklisted: Boolean = false,
+        hideRequested: Boolean = false
+    ) = MediaVisibility(permissions, hideAvailable, hideBlocklisted, hideRequested)
 
     // --- Permission layer: always on, no server setting involved --------------------------------
 
@@ -130,6 +131,23 @@ class MediaVisibilityFilterTest {
         assertFalse(user.isHidden(status = available, mediaType = "movie", policy = VisibilityPolicy.SEARCH))
     }
 
+    @Test
+    fun `hide requested hides titles with an active request, on discover surfaces only`() {
+        val user = visibility(Permission.ADMIN.value, hideRequested = true)
+        assertTrue(user.isHidden(status = 2, mediaType = "movie", hasActiveRequest = true))
+        assertTrue(user.isHidden(status = partiallyAvailable, mediaType = "tv", hasActiveRequest = true))
+        // The server decides what counts as requested; a pending status alone is not enough.
+        assertFalse(user.isHidden(status = 2, mediaType = "movie"))
+        assertFalse(
+            user.isHidden(
+                status = 2, mediaType = "movie", hasActiveRequest = true, policy = VisibilityPolicy.SEARCH
+            )
+        )
+        assertFalse(
+            visibility().isHidden(status = 2, mediaType = "movie", hasActiveRequest = true)
+        )
+    }
+
     // --- Policy NONE and the fast path -----------------------------------------------------------
 
     @Test
@@ -146,6 +164,7 @@ class MediaVisibilityFilterTest {
         assertFalse(visibility().hidesNothing())
         assertFalse(visibility(Permission.ADMIN.value, hideAvailable = true).hidesNothing())
         assertFalse(visibility(Permission.ADMIN.value, hideBlocklisted = true).hidesNothing())
+        assertFalse(visibility(Permission.ADMIN.value, hideRequested = true).hidesNothing())
     }
 
     // --- Legacy backends --------------------------------------------------------------------------

@@ -57,7 +57,9 @@ data class MediaInfo(
     val serviceUrl: String? = null,
     val seasons: List<Season>? = null,
     val requests: List<Request>? = null,
-    val issues: List<Issue>? = null
+    val issues: List<Issue>? = null,
+    // Only sent in lists, and only while the server's hideRequested setting is on
+    val hasActiveRequest: Boolean = false
 )
 
 @Serializable

@@ -11,6 +11,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -22,8 +24,10 @@ import androidx.compose.ui.unit.sp
 import ca.devmesh.seerrtv.model.MediaDetails
 import ca.devmesh.seerrtv.model.MediaType
 import ca.devmesh.seerrtv.R
+import ca.devmesh.seerrtv.ui.components.focusRing
 import ca.devmesh.seerrtv.util.CommonUtil
 import ca.devmesh.seerrtv.util.SharedPreferencesUtil
+import ca.devmesh.seerrtv.viewmodel.DiscoveryType
 import kotlin.math.round
 import java.util.Locale
 
@@ -53,13 +57,25 @@ private fun getMovieReleaseDatesByType(mediaDetails: MediaDetails, region: Strin
 private val FactsBorder = Color(0xFF374151)
 
 /** One row of the facts box: a label and its value, one line per entry. */
-private class Fact(val label: Int, val values: List<String>) {
+private class Fact(val label: Int, val values: List<String>, val opensPages: Boolean = false) {
     constructor(label: Int, value: String) : this(label, listOf(value))
+}
+
+/** An entry of the facts box that opens the page listing everything from that studio or network. */
+class StudioLink(val type: DiscoveryType, val id: Int, val name: String, val logoPath: String?)
+
+/** The studios of a movie or the networks of a series, in the order the facts box lists them. */
+fun MediaDetails.studioLinks(): List<StudioLink> = when (mediaType) {
+    MediaType.MOVIE -> productionCompanies.map { StudioLink(DiscoveryType.STUDIO, it.id, it.name, it.logoPath) }
+    MediaType.TV -> networks.orEmpty().map { StudioLink(DiscoveryType.NETWORK, it.id, it.name, it.logoPath) }
+    null -> emptyList()
 }
 
 @Composable
 fun MediaInfoTable(
     mediaDetails: MediaDetails,
+    selectedStudioIndex: Int?,
+    onStudioPlaced: (Int, LayoutCoordinates) -> Unit,
     modifier: Modifier = Modifier,
     context: Context = LocalContext.current
 ) {
@@ -83,7 +99,11 @@ fun MediaInfoTable(
         RatingsRow(mediaDetails)
         facts.forEachIndexed { index, fact ->
             if (index > 0) HorizontalDivider(color = FactsBorder, thickness = 1.dp)
-            FactRow(fact)
+            if (fact.opensPages && fact.values.isNotEmpty()) {
+                StudiosRow(fact, selectedStudioIndex, onStudioPlaced)
+            } else {
+                FactRow(fact)
+            }
         }
     }
 }
@@ -98,8 +118,8 @@ private fun tvFacts(mediaDetails: MediaDetails, locale: Locale): List<Fact> = bu
         add(Fact(R.string.mediaInfoTable_lastAirDate, CommonUtil.formatDateShort(mediaDetails.lastAirDate, locale)))
     }
     add(Fact(R.string.mediaInfoTable_productionCountry, mediaDetails.productionCountries.firstOrNull()?.name ?: ""))
-    mediaDetails.networks?.let { networks ->
-        add(Fact(R.string.mediaInfoTable_network, networks.map { it.name }))
+    if (mediaDetails.networks != null) {
+        add(Fact(R.string.mediaInfoTable_network, mediaDetails.studioLinks().map { it.name }, opensPages = true))
     }
 }
 
@@ -123,7 +143,7 @@ private fun movieFacts(
     mediaDetails.budget?.takeIf { it > 0 }
         ?.let { add(Fact(R.string.mediaInfoTable_budget, CommonUtil.formatDollars(it))) }
     add(Fact(R.string.mediaInfoTable_productionCountry, mediaDetails.productionCountries.firstOrNull()?.name ?: ""))
-    add(Fact(R.string.mediaInfoTable_studios, mediaDetails.productionCompanies.map { it.name }))
+    add(Fact(R.string.mediaInfoTable_studios, mediaDetails.studioLinks().map { it.name }, opensPages = true))
     mediaDetails.watchProviders.find { it.iso_3166_1 == "US" }?.flatrate
         ?.takeIf { it.isNotEmpty() }
         ?.let { providers -> add(Fact(R.string.mediaInfoTable_currentlyStreamingOn, providers.map { it.name })) }
@@ -137,6 +157,34 @@ private fun FactRow(fact: Fact) {
         fact.values.size <= 4 -> fact.values.joinToString("\n")
         else -> fact.values.take(3).joinToString("\n") + "\n(${fact.values.size - 3} $more)"
     }
+    LabelledRow(fact.label) {
+        FactValue(value, Modifier.weight(1f))
+    }
+}
+
+/** Every entry on its own line, so the remote can reach each one. */
+@Composable
+private fun StudiosRow(fact: Fact, selectedIndex: Int?, onPlaced: (Int, LayoutCoordinates) -> Unit) {
+    LabelledRow(fact.label) {
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            fact.values.forEachIndexed { index, name ->
+                FactValue(
+                    name,
+                    Modifier
+                        .onGloballyPositioned { onPlaced(index, it) }
+                        .focusRing(index == selectedIndex, 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LabelledRow(label: Int, value: @Composable RowScope.() -> Unit) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
@@ -144,21 +192,26 @@ private fun FactRow(fact: Fact) {
             .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         Text(
-            text = stringResource(fact.label),
+            text = stringResource(label),
             fontSize = 14.sp,
             lineHeight = 20.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White
         )
-        Text(
-            text = value,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            color = Color(0xFFD1D5DB),
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f)
-        )
+        value()
     }
+}
+
+@Composable
+private fun FactValue(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        color = Color(0xFFD1D5DB),
+        textAlign = TextAlign.End,
+        modifier = modifier
+    )
 }
 
 @Composable

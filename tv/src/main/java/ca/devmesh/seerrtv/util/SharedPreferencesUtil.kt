@@ -120,6 +120,7 @@ object SharedPreferencesUtil {
     private const val KEY_USER_PERMISSIONS = "user_permissions"
     private const val KEY_HIDE_AVAILABLE = "server_hide_available"
     private const val KEY_HIDE_BLOCKLISTED = "server_hide_blocklisted"
+    private const val KEY_HIDE_REQUESTED = "server_hide_requested"
     private const val KEY_CACHED_RADARR_SERVERS = "cached_radarr_servers"
     private const val KEY_CACHED_SONARR_SERVERS = "cached_sonarr_servers"
     private const val KEY_USER_ID = "user_id"
@@ -1175,19 +1176,26 @@ object SharedPreferencesUtil {
             remove(KEY_CACHED_SONARR_SERVERS)
             remove(KEY_HIDE_AVAILABLE)
             remove(KEY_HIDE_BLOCKLISTED)
+            remove(KEY_HIDE_REQUESTED)
         }
     }
 
     // --- Seerr public settings ------------------------------------------------------------------
-    // "Hide Available Items" / "Hide Blocklisted Items" from GET /api/v1/settings/public. Seerr
-    // applies both in its web client only, so SeerrTV has to filter for itself; cached here so
+    // "Hide Available", "Hide Blocklisted" and "Hide Requested" from GET /api/v1/settings/public. Seerr
+    // applies them in its web client only, so SeerrTV has to filter for itself; cached here so
     // the filter stays synchronous and survives a restore-after-process-death. Cleared with the
     // service caches on connection/profile change so one user's visibility never leaks to another.
 
-    fun saveServerContentVisibility(context: Context, hideAvailable: Boolean, hideBlocklisted: Boolean) {
+    fun saveServerContentVisibility(
+        context: Context,
+        hideAvailable: Boolean,
+        hideBlocklisted: Boolean,
+        hideRequested: Boolean
+    ) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putBoolean(KEY_HIDE_AVAILABLE, hideAvailable)
             putBoolean(KEY_HIDE_BLOCKLISTED, hideBlocklisted)
+            putBoolean(KEY_HIDE_REQUESTED, hideRequested)
         }
     }
 
@@ -1198,6 +1206,10 @@ object SharedPreferencesUtil {
     fun getServerHideBlocklisted(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_HIDE_BLOCKLISTED, false)
+
+    fun getServerHideRequested(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_HIDE_REQUESTED, false)
 
     /**
      * Keeps the active local profile name, initials, and remote avatar aligned with [auth/me] after login.

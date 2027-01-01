@@ -31,6 +31,8 @@ fun MediaDetailsContentLayout(
     onTagPositionsUpdated: (List<Pair<Int, Float>>) -> Unit,
     onSectionPlaced: (Int, LayoutCoordinates) -> Unit,
     selectedTagIndex: Int,
+    selectedStudioIndex: Int,
+    onStudioPlaced: (Int, LayoutCoordinates) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(modifier = modifier.fillMaxWidth()) {
@@ -64,6 +66,8 @@ fun MediaDetailsContentLayout(
         Spacer(modifier = Modifier.width(37.dp))
         MediaInfoTable(
             mediaDetails = media,
+            selectedStudioIndex = selectedStudioIndex.takeIf { currentFocusArea == FocusArea.STUDIOS },
+            onStudioPlaced = onStudioPlaced,
             modifier = Modifier.width(320.dp)
         )
     }

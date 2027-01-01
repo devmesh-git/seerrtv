@@ -15,6 +15,7 @@ fun DetailsFocusState.toFocusArea(): Int = when (this) {
     DetailsFocusState.Overview -> FocusArea.OVERVIEW
     DetailsFocusState.ReadMore -> FocusArea.READ_MORE
     DetailsFocusState.Tags -> FocusArea.TAGS
+    DetailsFocusState.Studios -> FocusArea.STUDIOS
     DetailsFocusState.Cast -> FocusArea.CAST
     DetailsFocusState.Crew -> FocusArea.CREW
     DetailsFocusState.SimilarMedia -> FocusArea.SIMILAR_MEDIA
@@ -44,6 +45,7 @@ fun Int.toDetailsFocusState(): DetailsFocusState? = when (this) {
     FocusArea.OVERVIEW -> DetailsFocusState.Overview
     FocusArea.READ_MORE -> DetailsFocusState.ReadMore
     FocusArea.TAGS -> DetailsFocusState.Tags
+    FocusArea.STUDIOS -> DetailsFocusState.Studios
     FocusArea.CAST -> DetailsFocusState.Cast
     FocusArea.CREW -> DetailsFocusState.Crew
     FocusArea.SIMILAR_MEDIA -> DetailsFocusState.SimilarMedia

@@ -59,46 +59,48 @@ fun MediaDetailsCarousels(
     ) {
         // Cast section
         if (hasCast) {
-            onCastCountUpdate(media.credits.cast.size)
-            Text(
-                text = context.getString(R.string.mediaDetails_cast),
-                modifier = Modifier.onGloballyPositioned { onSectionPlaced(FocusArea.CAST, it) },
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color.White
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            PersonCarousel(
-                people = media.credits.cast,
-                imageLoader = imageLoader,
-                selectedIndex = selectedCastIndex,
-                isFocused = currentFocusArea == FocusArea.CAST,
-                getPersonName = { (it as CastMember).name },
-                getPersonRole = { (it as CastMember).character },
-                getPersonProfilePath = { (it as CastMember).profilePath }
-            )
+            Column(modifier = Modifier.onGloballyPositioned { onSectionPlaced(FocusArea.CAST, it) }) {
+                onCastCountUpdate(media.credits.cast.size)
+                Text(
+                    text = context.getString(R.string.mediaDetails_cast),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                PersonCarousel(
+                    people = media.credits.cast,
+                    imageLoader = imageLoader,
+                    selectedIndex = selectedCastIndex,
+                    isFocused = currentFocusArea == FocusArea.CAST,
+                    getPersonName = { (it as CastMember).name },
+                    getPersonRole = { (it as CastMember).character },
+                    getPersonProfilePath = { (it as CastMember).profilePath }
+                )
+            }
         }
         // Crew section
         if (hasCrew) {
-            Text(
-                text = context.getString(R.string.mediaDetails_crew),
-                modifier = Modifier.onGloballyPositioned { onSectionPlaced(FocusArea.CREW, it) },
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color.White
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+            Column(modifier = Modifier.onGloballyPositioned { onSectionPlaced(FocusArea.CREW, it) }) {
+                Text(
+                    text = context.getString(R.string.mediaDetails_crew),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.height(8.dp))
 
-            // Simplified crew section - just show crew without creator combination
-            onCrewCountUpdate(media.credits.crew.size)
+                // Simplified crew section - just show crew without creator combination
+                onCrewCountUpdate(media.credits.crew.size)
 
-            PersonCarousel(
-                people = media.credits.crew,
-                imageLoader = imageLoader,
-                selectedIndex = selectedCrewIndex,
-                isFocused = currentFocusArea == FocusArea.CREW,
-                getPersonName = { (it as CrewMember).name },
-                getPersonRole = { (it as CrewMember).job },
-                getPersonProfilePath = { (it as CrewMember).profilePath }
-            )
+                PersonCarousel(
+                    people = media.credits.crew,
+                    imageLoader = imageLoader,
+                    selectedIndex = selectedCrewIndex,
+                    isFocused = currentFocusArea == FocusArea.CREW,
+                    getPersonName = { (it as CrewMember).name },
+                    getPersonRole = { (it as CrewMember).job },
+                    getPersonProfilePath = { (it as CrewMember).profilePath }
+                )
+            }
         }
     }
 

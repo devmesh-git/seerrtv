@@ -58,6 +58,7 @@ class MediaDetailsStateManager(private val appFocusManager: AppFocusManager) {
     var selectedCastIndex by mutableIntStateOf(0)
     var selectedCrewIndex by mutableIntStateOf(0)
     var selectedTagIndex by mutableIntStateOf(0)
+    var selectedStudioIndex by mutableIntStateOf(0)
     var selectedSimilarMediaIndex by mutableIntStateOf(0)
     var castCount by mutableIntStateOf(0)
     var crewCount by mutableIntStateOf(0)

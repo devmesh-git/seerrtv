@@ -13,9 +13,9 @@ import ca.devmesh.seerrtv.util.Permission
  *
  *  - [DISCOVER] — discover rows, browse grids, genre/keyword/studio/network, similar and
  *    recommendations, watchlist. `ListView`/`MediaSlider` permission filter *plus* the
- *    `hideAvailable` / `hideBlocklisted` public settings (`useDiscover`).
+ *    `hideAvailable` / `hideBlocklisted` / `hideRequested` public settings (`useDiscover`).
  *  - [SEARCH] — search results. Seerr's search page passes
- *    `{ hideAvailable: false, hideBlocklisted: false }`, so only the permission filter runs.
+ *    `false` for all three settings, so only the permission filter runs.
  *  - [NONE] — surfaces Seerr leaves untouched: Recently Added (an `allavailable` query that
  *    `hideAvailable` would empty out), requests, person credits.
  */
@@ -32,7 +32,8 @@ enum class VisibilityPolicy { DISCOVER, SEARCH, NONE }
 data class MediaVisibility(
     val userPermissions: Int,
     val hideAvailable: Boolean,
-    val hideBlocklisted: Boolean
+    val hideBlocklisted: Boolean,
+    val hideRequested: Boolean
 ) {
     /** True when the user may see blocklisted titles at all (Seerr's always-on permission gate). */
     private val canSeeBlocklisted: Boolean
@@ -52,12 +53,14 @@ data class MediaVisibility(
      *
      * [status]/[status4k] are Seerr media statuses (see [STATUS_BLOCKLISTED]); pass null when the
      * item carries no `mediaInfo`, which is the normal case for anything the server isn't
-     * tracking (and always the case on Overseerr, which has no blocklist).
+     * tracking (and always the case on Overseerr, which has no blocklist). [hasActiveRequest] is
+     * the server's own answer: a pending or approved request exists for the title.
      */
     fun isHidden(
         status: Int?,
         status4k: Int? = null,
         mediaType: String? = null,
+        hasActiveRequest: Boolean = false,
         policy: VisibilityPolicy = VisibilityPolicy.DISCOVER
     ): Boolean {
         if (policy == VisibilityPolicy.NONE) return false
@@ -75,12 +78,14 @@ data class MediaVisibility(
 
         if (isBlocklisted && hidesBlocklistedBySetting) return true
         if (hideAvailable && (status == STATUS_AVAILABLE || status == STATUS_PARTIALLY_AVAILABLE)) return true
+        if (hideRequested && hasActiveRequest) return true
 
         return false
     }
 
     /** True when neither layer can ever hide anything, so callers can skip filtering entirely. */
-    fun hidesNothing(): Boolean = canSeeBlocklisted && !hideAvailable && !hidesBlocklistedBySetting
+    fun hidesNothing(): Boolean =
+        canSeeBlocklisted && !hideAvailable && !hideRequested && !hidesBlocklistedBySetting
 
     companion object {
         // ca.devmesh.seerrtv MediaStatus mirror (server/constants/media.ts).
@@ -92,7 +97,8 @@ data class MediaVisibility(
         val UNRESTRICTED = MediaVisibility(
             userPermissions = Permission.ADMIN.value,
             hideAvailable = false,
-            hideBlocklisted = false
+            hideBlocklisted = false,
+            hideRequested = false
         )
 
         private fun isFilterableMediaType(mediaType: String?): Boolean =

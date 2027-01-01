@@ -11,6 +11,7 @@ object FocusArea {
     const val CAST = 5
     const val CREW = 6
     const val SIMILAR_MEDIA = 10
+    const val STUDIOS = 7 // Studios of a movie, networks of a series, in the facts box
     const val FOURK_REGULAR_OPTION = 8
     const val FOURK_4K_OPTION = 9
 

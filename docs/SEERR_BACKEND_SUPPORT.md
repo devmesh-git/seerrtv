@@ -33,7 +33,7 @@ and is applied in the API layer as responses are unwrapped. It mirrors two indep
 | Layer | Source in Seerr | Rule |
 | --- | --- | --- |
 | Permission (always on) | `Common/ListView`, `MediaSlider` | A user without `MANAGE_BLOCKLIST` **or** `VIEW_BLOCKLIST` never sees media whose status is `BLOCKLISTED` (6). `ADMIN` satisfies any permission check. |
-| Settings | `useDiscover` | Public setting `hideAvailable` drops status 4/5 for everyone; `hideBlocklisted` drops status 6 for users who hold `MANAGE_BLOCKLIST`. |
+| Settings | `useDiscover` | Public setting `hideAvailable` drops status 4/5 for everyone; `hideBlocklisted` drops status 6 for users who hold `MANAGE_BLOCKLIST`; `hideRequested` drops titles whose `mediaInfo.hasActiveRequest` is true (the server only fills that in while the setting is on). |
 
 Per-surface policy, matching the web client exactly:
 
@@ -43,7 +43,7 @@ Per-surface policy, matching the web client exactly:
 | Search | yes | no |
 | Recently Added, requests, person credits | no | no |
 
-Both settings come from `GET /api/v1/settings/public` and are cached per connection, cleared
+These settings come from `GET /api/v1/settings/public` and are cached per connection, cleared
 alongside the other service caches on a profile or connection change.
 
 ### Media status values

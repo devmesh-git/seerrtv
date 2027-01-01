@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.38.0
+
+### Added: Open a studio or network from a title
+
+- On a title page, press Right from the tags to reach the studios (networks on series), and OK to see everything from that studio. Back returns to the same studio. Each studio now has its own line, and long lists are shown in full. Requested in #30.
+
+### Added: "Hide Requested Media" from Seerr
+
+- When this option is on in Seerr, SeerrTV now leaves out titles that have already been requested, as it already does for available and blocklisted ones. Requested in #28.
+
+### Fixed: Title details jumped when scrolling down to the cast
+
+- **Symptom** – On titles with many tags or a long list of studios, one press of Down moved almost a full screen, so part of the page was never shown.
+
+- **Root cause** – Moving to the cast always put its heading at the top of the screen, no matter how far away it was.
+
+- **Fix** – The page now moves only as far as needed to show what you selected. When the next row is more than a screen away, Down scrolls half a screen at a time until you reach it. Up works the same way.
+
 ## 0.37.0
 
 ### Changed: Home and details are easier to read from the couch

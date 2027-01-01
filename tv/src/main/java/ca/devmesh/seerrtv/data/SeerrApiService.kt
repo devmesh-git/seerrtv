@@ -209,14 +209,15 @@ class SeerrApiService @Inject constructor(
         paginationStates[endpoint] = MutablePaginationInfo()
     }
 
-    // --- Content visibility (Seerr blocklist / "hide available") --------------------------------
+    // --- Content visibility (Seerr blocklist / "hide available" / "hide requested") -------------
     // Seerr returns blocklisted and already-available titles to every API caller and hides them in
     // its web client instead, so SeerrTV has to apply the same rules itself. See
     // [MediaVisibility] for the exact rules this mirrors.
 
-    /** Server-side "Hide Available Items" / "Hide Blocklisted Items", from /settings/public. */
+    /** Server-side "Hide Available" / "Hide Blocklisted" / "Hide Requested", from /settings/public. */
     private var serverHideAvailable: Boolean = SharedPreferencesUtil.getServerHideAvailable(context)
     private var serverHideBlocklisted: Boolean = SharedPreferencesUtil.getServerHideBlocklisted(context)
+    private var serverHideRequested: Boolean = SharedPreferencesUtil.getServerHideRequested(context)
 
     /** Current user's visibility rules; recomputed per call so a permissions refresh takes effect. */
     internal fun currentVisibility(): MediaVisibility {
@@ -227,7 +228,8 @@ class SeerrApiService @Inject constructor(
         return MediaVisibility(
             userPermissions = permissions,
             hideAvailable = serverHideAvailable,
-            hideBlocklisted = serverHideBlocklisted
+            hideBlocklisted = serverHideBlocklisted,
+            hideRequested = serverHideRequested
         )
     }
 
@@ -261,14 +263,17 @@ class SeerrApiService @Inject constructor(
                 val data = result.data
                 serverHideAvailable = data.hideAvailable ?: false
                 serverHideBlocklisted = data.hideBlocklisted ?: data.hideBlacklisted ?: false
+                serverHideRequested = data.hideRequested ?: false
                 SharedPreferencesUtil.saveServerContentVisibility(
                     context,
                     hideAvailable = serverHideAvailable,
-                    hideBlocklisted = serverHideBlocklisted
+                    hideBlocklisted = serverHideBlocklisted,
+                    hideRequested = serverHideRequested
                 )
                 Log.d(
                     "SeerrApiService",
-                    "Content visibility settings: hideAvailable=$serverHideAvailable, hideBlocklisted=$serverHideBlocklisted"
+                    "Content visibility settings: hideAvailable=$serverHideAvailable, " +
+                        "hideBlocklisted=$serverHideBlocklisted, hideRequested=$serverHideRequested"
                 )
             }
             else -> Log.d("SeerrApiService", "Could not read /settings/public; keeping cached content visibility")
@@ -276,7 +281,9 @@ class SeerrApiService @Inject constructor(
     }
 
     private fun MediaInfo?.isHiddenBy(visibility: MediaVisibility, policy: VisibilityPolicy, mediaType: String?): Boolean =
-        visibility.isHidden(this?.status, this?.status4k, mediaType ?: this?.mediaType, policy)
+        visibility.isHidden(
+            this?.status, this?.status4k, mediaType ?: this?.mediaType, this?.hasActiveRequest == true, policy
+        )
 
     /** Drops titles the current user must not see. Mirrors Seerr's ListView/MediaSlider/useDiscover. */
     internal fun List<Media>.applyVisibility(policy: VisibilityPolicy = VisibilityPolicy.DISCOVER): List<Media> {
@@ -287,6 +294,7 @@ class SeerrApiService @Inject constructor(
                 status = media.mediaInfo?.status ?: media.status,
                 status4k = media.mediaInfo?.status4k ?: media.status4k,
                 mediaType = media.mediaType,
+                hasActiveRequest = media.mediaInfo?.hasActiveRequest == true,
                 policy = policy
             )
         }
@@ -1347,6 +1355,7 @@ class SeerrApiService @Inject constructor(
             // Re-read on the next authentication; the persisted copies are cleared just below.
             serverHideAvailable = false
             serverHideBlocklisted = false
+            serverHideRequested = false
             // Also drop the persisted copies so a process restart can never seed the in-memory
             // user or service caches from a different server (see restoreSavedUserInfo /
             // restoreSavedRadarrData / restoreSavedSonarrData).
@@ -1373,7 +1382,8 @@ class SeerrApiService @Inject constructor(
         val hideAvailable: Boolean? = null,
         val hideBlocklisted: Boolean? = null,
         // Jellyseerr 2.x spelling, kept for the legacy backends (Seerr migrated the key).
-        val hideBlacklisted: Boolean? = null
+        val hideBlacklisted: Boolean? = null,
+        val hideRequested: Boolean? = null
     )
 
     @Serializable
