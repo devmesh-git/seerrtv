@@ -31,7 +31,7 @@ SeerrTV is an Android TV application that provides a comprehensive media browsin
 
 ### Media Browsing & Discovery
 - **Unified Browse Screens** - Dedicated Movies and Series browse screens with grid-based layout optimized for Android TV
-- **Advanced Filtering System** - Comprehensive filtering with 13+ filter categories:
+- **Advanced Filtering System** - Comprehensive filtering with 12 filter categories:
   - Release Date / First Air Date (date range)
   - Genres (full TMDB genre list, multi-select with search)
   - Keywords (searchable multi-select)
@@ -39,7 +39,6 @@ SeerrTV is an Android TV application that provides a comprehensive media browsin
   - Content Rating (multi-select with region support)
   - Runtime, User Score, Vote Count (range filters)
   - Studios (Movies only - searchable)
-  - Networks (TV only - searchable multi-select)
   - Streaming Services (multi-select with region support)
 - **Sort Menu** - Sort by Popularity, Release Date, First Air Date, TMDB Rating, or Title (A→Z / Z→A) with bidirectional sorting
 - **Enhanced Search** - Real-time search with D-pad optimized navigation, inline results, and state preservation

@@ -263,6 +263,7 @@
     <string name="personScreen_alsoKnownAs">Más néven</string>
     <string name="personScreen_born">Született</string>
     <string name="personScreen_crew">Stáb</string>
+    <string name="personScreen_filterAll">Mind</string>
     <string name="personScreen_knownFor">Ismert szerepei</string>
     <string name="personScreen_personProfile">Személy profilja</string>
     <string name="personScreen_yearsOld">év</string>
@@ -488,7 +489,6 @@
     <string name="filter_userScore">Nézői pontszám</string>
     <string name="filter_voteCount">Szavazatok száma</string>
     <string name="filter_studios">Stúdiók</string>
-    <string name="filter_networks">Csatornák</string>
     <string name="filter_region">Régió</string>
     <string name="filter_firstAirDate">Első adás dátuma</string>
     <string name="filter_streamingServices">Streaming szolgáltatások</string>

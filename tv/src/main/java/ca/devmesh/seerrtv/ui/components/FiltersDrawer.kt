@@ -99,7 +99,6 @@ sealed class FilterScreen {
     object UserScore : FilterScreen()
     object VoteCount : FilterScreen()
     object Studios : FilterScreen()
-    object Networks : FilterScreen()
     object StreamingServices : FilterScreen()
     object Region : FilterScreen()
 }
@@ -125,11 +124,6 @@ fun FiltersDrawer(
         if (isVisible) {
             viewModel.loadFilterOptions()
             viewModel.loadGenres(filters.mediaType)
-            // Studios (movies) use the search flow (searchStudios); only the TV network
-            // picker shows a preloaded list.
-            if (filters.mediaType == MediaType.TV) {
-                viewModel.loadNetworks()
-            }
             // Load watch providers for default region or current watchRegion
             val defaultRegion = SharedPreferencesUtil.getDefaultStreamingRegion(context)
             val region = filters.watchRegion ?: defaultRegion
@@ -693,18 +687,6 @@ private fun RenderFilterSubScreen(
                     onFiltersChange(filters.copy(studio = null))
                 },
                 onClearSearch = { viewModel.clearStudioSearch() },
-                onBack = onBackToCategories
-            )
-        }
-        FilterScreen.Networks -> {
-            val networks by viewModel.availableNetworks.collectAsState()
-            FilterMultiListSelection(
-                items = networks,
-                selectedItems = networks.filter { filters.networks.contains(it.id) },
-                itemLabel = { it.name },
-                onItemsSelected = { selectedNetworks ->
-                    onFiltersChange(filters.copy(networks = selectedNetworks.map { it.id }))
-                },
                 onBack = onBackToCategories
             )
         }

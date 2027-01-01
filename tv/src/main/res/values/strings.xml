@@ -263,6 +263,7 @@
     <string name="personScreen_alsoKnownAs">Also Known As</string>
     <string name="personScreen_born">Born</string>
     <string name="personScreen_crew">Crew</string>
+    <string name="personScreen_filterAll">All</string>
     <string name="personScreen_knownFor">Known For</string>
     <string name="personScreen_personProfile">Person profile</string>
     <string name="personScreen_yearsOld">years</string>
@@ -508,7 +509,6 @@
     <string name="filter_userScore">User Score</string>
     <string name="filter_voteCount">Vote Count</string>
     <string name="filter_studios">Studios</string>
-    <string name="filter_networks">Networks</string>
     <string name="filter_region">Region</string>
     <string name="filter_firstAirDate">First Air Date</string>
     <string name="filter_streamingServices">Streaming Services</string>

@@ -28,7 +28,6 @@ object BrowseModels {
         val voteCountMin: Int? = null,
         val voteCountMax: Int? = null,
         val studio: Int? = null,  // Movies only - single selection
-        val networks: List<Int> = emptyList(), // TV only
         val region: String? = null,  // ISO 3166-1 code (e.g., "US") - for content ratings
         val watchProviders: List<Int> = emptyList(),  // Streaming provider IDs
         val watchRegion: String? = null  // ISO 3166-1 code (e.g., "US") - for watch providers
@@ -60,7 +59,6 @@ object BrowseModels {
                     voteCountMin == null &&
                     voteCountMax == null &&
                     studio == null &&
-                    networks.isEmpty() &&
                     region == null &&
                     watchProviders.isEmpty() &&
                     watchRegion == null
@@ -81,7 +79,6 @@ object BrowseModels {
             if (userScoreMin != null || userScoreMax != null) count++
             if (voteCountMin != null || voteCountMax != null) count++
             if (studio != null) count++
-            if (networks.isNotEmpty()) count++
             if (region != null) count++
             if (watchProviders.isNotEmpty()) count++
             return count
@@ -95,6 +92,10 @@ object BrowseModels {
     sealed class SortOption {
         abstract val displayName: String
         abstract val apiParameter: String
+
+        /** Seerr ignores a sort value it does not know for the media type, and series have no "title". */
+        fun apiParameterFor(mediaType: MediaType): String =
+            if (mediaType == MediaType.TV) apiParameter.replace("original_title", "original_name") else apiParameter
         
         // Common sort options (both Movies and Series)
         @Serializable

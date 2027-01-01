@@ -44,7 +44,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.input.key.*
 
-// Search-as-you-type filter screens (keywords, studios, networks), multi- and single-select.
+// Search-as-you-type filter screens (keywords, studios), multi- and single-select.
 
 /**
  * Keyword picker shared by the Keywords and Exclude Keywords filters.

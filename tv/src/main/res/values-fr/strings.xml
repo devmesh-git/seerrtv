@@ -255,6 +255,7 @@
     <string name="personScreen_alsoKnownAs">Aussi Connu Sous</string>
     <string name="personScreen_born">Né(e)</string>
     <string name="personScreen_crew">Équipe</string>
+    <string name="personScreen_filterAll">Tout</string>
     <string name="personScreen_knownFor">Connu Pour</string>
     <string name="personScreen_personProfile">Profil de la personne</string>
     <string name="personScreen_yearsOld">ans</string>
@@ -440,7 +441,6 @@
     <string name="filter_userScore">Note utilisateur</string>
     <string name="filter_voteCount">Nombre de votes</string>
     <string name="filter_studios">Studios</string>
-    <string name="filter_networks">Réseaux</string>
     <string name="filter_region">Région</string>
     <string name="filter_firstAirDate">Date de première diffusion</string>
     <string name="filter_streamingServices">Services de streaming</string>

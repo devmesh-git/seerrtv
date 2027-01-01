@@ -113,7 +113,6 @@ internal fun getFilterTitle(screen: FilterScreen): String {
         FilterScreen.UserScore -> stringResource(R.string.filter_userScore)
         FilterScreen.VoteCount -> stringResource(R.string.filter_voteCount)
         FilterScreen.Studios -> stringResource(R.string.filter_studios)
-        FilterScreen.Networks -> stringResource(R.string.filter_networks)
         FilterScreen.StreamingServices -> stringResource(R.string.filter_streamingServices)
         FilterScreen.Region -> stringResource(R.string.filter_region)
         else -> "Filter"
@@ -202,7 +201,6 @@ private fun isFilterScreenActive(screen: FilterScreen, filters: BrowseModels.Med
         FilterScreen.UserScore -> filters.userScoreMin != null || filters.userScoreMax != null
         FilterScreen.VoteCount -> filters.voteCountMin != null || filters.voteCountMax != null
         FilterScreen.Studios -> filters.studio != null
-        FilterScreen.Networks -> filters.networks.isNotEmpty()
         FilterScreen.StreamingServices -> filters.watchProviders.isNotEmpty()
         FilterScreen.Region -> filters.region != null
         FilterScreen.Categories -> false
@@ -218,7 +216,6 @@ internal fun selectionCount(screen: FilterScreen, filters: BrowseModels.MediaFil
         FilterScreen.Keywords -> filters.keywords.size
         FilterScreen.ExcludeKeywords -> filters.excludeKeywords.size
         FilterScreen.ContentRating -> filters.contentRatings.size
-        FilterScreen.Networks -> filters.networks.size
         FilterScreen.StreamingServices -> filters.watchProviders.size
         else -> null
     }
@@ -241,7 +238,6 @@ internal fun getFilterScreenFromTitle(sectionTitle: String): FilterScreen? {
         stringResource(R.string.filter_userScore) -> FilterScreen.UserScore
         stringResource(R.string.filter_voteCount) -> FilterScreen.VoteCount
         stringResource(R.string.filter_studios) -> FilterScreen.Studios
-        stringResource(R.string.filter_networks) -> FilterScreen.Networks
         stringResource(R.string.filter_streamingServices) -> FilterScreen.StreamingServices
         stringResource(R.string.filter_region) -> FilterScreen.Region
         else -> null

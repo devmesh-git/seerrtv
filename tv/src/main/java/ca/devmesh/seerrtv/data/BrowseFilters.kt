@@ -125,12 +125,10 @@ filters.userScoreMax?.let { params.add("voteAverageLte=$it") }
 filters.voteCountMin?.let { params.add("voteCountGte=$it") }
 filters.voteCountMax?.let { params.add("voteCountLte=$it") }
 
-// Add studio/network filters
+// Add studio filter
 if (mediaType == MediaType.MOVIE && filters.studio != null) {
     // Jellyseerr uses 'studio' parameter (singular) - only one studio allowed
     params.add("studio=${filters.studio}")
-} else if (mediaType == MediaType.TV && filters.networks.isNotEmpty()) {
-    params.add("with_networks=${filters.networks.joinToString("|")}")
 }
 
 // Add watch provider filters
@@ -144,7 +142,7 @@ if (filters.watchProviders.isNotEmpty()) {
 
 // Add sort parameter
 // Note: Jellyseerr uses 'sortBy' (camelCase), TMDB uses 'sort_by' (snake_case)
-params.add("sortBy=${sort.apiParameter}")
+params.add("sortBy=${sort.apiParameterFor(mediaType)}")
     
     // Build final endpoint
     val endpoint = if (params.isNotEmpty()) {

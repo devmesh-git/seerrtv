@@ -263,6 +263,7 @@
     <string name="personScreen_alsoKnownAs">Tuntud ka kui</string>
     <string name="personScreen_born">Sündinud</string>
     <string name="personScreen_crew">Meeskond</string>
+    <string name="personScreen_filterAll">Kõik</string>
     <string name="personScreen_knownFor">Tuntud teoste poolest</string>
     <string name="personScreen_personProfile">Isiku profiil</string>
     <string name="personScreen_yearsOld">aastat vana</string>
@@ -488,7 +489,6 @@
     <string name="filter_userScore">Kasutajate hinne</string>
     <string name="filter_voteCount">Häälte arv</string>
     <string name="filter_studios">Stuudiod</string>
-    <string name="filter_networks">Telekanalid</string>
     <string name="filter_region">Piirkond</string>
     <string name="filter_firstAirDate">Esmaeetri kuupäev</string>
     <string name="filter_streamingServices">Voogedastusteenused</string>

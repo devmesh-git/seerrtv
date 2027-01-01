@@ -253,6 +253,7 @@
     <string name="personScreen_alsoKnownAs">別名</string>
     <string name="personScreen_born">生年月日</string>
     <string name="personScreen_crew">スタッフ</string>
+    <string name="personScreen_filterAll">すべて</string>
     <string name="personScreen_knownFor">代表作</string>
     <string name="personScreen_personProfile">人物プロフィール</string>
     <string name="personScreen_yearsOld">歳</string>
@@ -434,7 +435,6 @@
     <string name="filter_userScore">ユーザー評価</string>
     <string name="filter_voteCount">投票数</string>
     <string name="filter_studios">制作会社</string>
-    <string name="filter_networks">ネットワーク</string>
     <string name="filter_region">地域</string>
     <string name="filter_firstAirDate">初回放送日</string>
     <string name="filter_streamingServices">ストリーミングサービス</string>

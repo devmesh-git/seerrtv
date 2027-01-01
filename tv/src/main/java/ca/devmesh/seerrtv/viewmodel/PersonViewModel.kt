@@ -6,12 +6,10 @@ import androidx.lifecycle.viewModelScope
 import ca.devmesh.seerrtv.data.ApiResult
 import ca.devmesh.seerrtv.data.SeerrApiService
 import ca.devmesh.seerrtv.model.CombinedCredits
-import ca.devmesh.seerrtv.model.CreditItem
+import ca.devmesh.seerrtv.model.MediaType
 import ca.devmesh.seerrtv.model.PersonDetails
+import ca.devmesh.seerrtv.model.shownFor
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
-import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CancellationException
@@ -25,7 +23,9 @@ import kotlinx.coroutines.supervisorScope
 
 data class PersonScreenState(
     val personDetails: PersonDetails? = null,
-    val combinedCredits: CombinedCredits? = null,
+    val allCredits: CombinedCredits? = null, // As the server sent them
+    val creditsType: MediaType? = null, // Movies or series only; null for all
+    val combinedCredits: CombinedCredits? = null, // What the page shows: allCredits for creditsType
     val isLoading: Boolean = false,
     val error: String? = null,
     val showAuthenticationError: Boolean = false,
@@ -52,6 +52,15 @@ class PersonViewModel @Inject constructor(
         _state.update { it.copy(
             selectedKnownForIndex = knownForIndex,
             selectedCrewIndex = crewIndex
+        ) }
+    }
+
+    fun setCreditsType(type: MediaType?) {
+        _state.update { it.copy(
+            creditsType = type,
+            combinedCredits = it.allCredits?.shownFor(type),
+            selectedKnownForIndex = 0,
+            selectedCrewIndex = 0
         ) }
     }
 
@@ -110,7 +119,9 @@ class PersonViewModel @Inject constructor(
                     isDataLoaded = false,
                     // Clear existing data to prevent stale data display
                     personDetails = null,
+                    allCredits = null,
                     combinedCredits = null,
+                    creditsType = if (it.currentPersonId == personId) it.creditsType else null,
                     // Preserve UI state if this is the same person, reset otherwise
                     selectedKnownForIndex = if (it.currentPersonId == personId) currentKnownForIndex else 0,
                     selectedCrewIndex = if (it.currentPersonId == personId) currentCrewIndex else 0,
@@ -155,14 +166,9 @@ class PersonViewModel @Inject constructor(
 
                         when (creditsResult) {
                             is ApiResult.Success -> {
-                                // Sort cast and crew separately, but intermix movies and TV shows within each list
-                                val sortedCredits = creditsResult.data.copy(
-                                    cast = creditsResult.data.cast.sortedByDescending { it.getReleaseDateOrFirstAirDate() },
-                                    crew = creditsResult.data.crew.sortedByDescending { it.getReleaseDateOrFirstAirDate() }
-                                )
-                                
                                 newState = newState.copy(
-                                    combinedCredits = sortedCredits,
+                                    allCredits = creditsResult.data,
+                                    combinedCredits = creditsResult.data.shownFor(newState.creditsType),
                                     isDataLoaded = newState.personDetails != null // Only mark as loaded if we have both
                                 )
                                 Log.d("PersonViewModel", "Successfully loaded combined credits for ID: $personId")
@@ -218,16 +224,5 @@ class PersonViewModel @Inject constructor(
     override fun onCleared() {
         loadJob?.cancel()
         loadJob = null
-    }
-
-    private fun CreditItem.getReleaseDateOrFirstAirDate(): LocalDate? {
-        val dateString = releaseDate ?: firstAirDate
-        if (dateString.isNullOrBlank()) return null
-        return try {
-            LocalDate.parse(dateString, DateTimeFormatter.ISO_DATE)
-        } catch (e: DateTimeParseException) {
-            Log.w("PersonViewModel", "Failed to parse date: $dateString", e)
-            null
-        }
     }
 }

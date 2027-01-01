@@ -16,6 +16,7 @@ fun DetailsFocusState.toFocusArea(): Int = when (this) {
     DetailsFocusState.ReadMore -> FocusArea.READ_MORE
     DetailsFocusState.Tags -> FocusArea.TAGS
     DetailsFocusState.Studios -> FocusArea.STUDIOS
+    DetailsFocusState.CreditsFilter -> FocusArea.NONE // Only on the person page
     DetailsFocusState.Cast -> FocusArea.CAST
     DetailsFocusState.Crew -> FocusArea.CREW
     DetailsFocusState.SimilarMedia -> FocusArea.SIMILAR_MEDIA

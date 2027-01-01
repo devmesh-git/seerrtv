@@ -138,6 +138,7 @@ sealed class DetailsFocusState {
     object ReadMore : DetailsFocusState()
     object Tags : DetailsFocusState()
     object Studios : DetailsFocusState()
+    object CreditsFilter : DetailsFocusState() // Person page: All / Movies / Series
     object Cast : DetailsFocusState()
     object Crew : DetailsFocusState()
     object SimilarMedia : DetailsFocusState()
@@ -165,6 +166,7 @@ sealed class DetailsFocusState {
         is ReadMore -> "ReadMore"
         is Tags -> "Tags"
         is Studios -> "Studios"
+        is CreditsFilter -> "CreditsFilter"
         is Cast -> "Cast"
         is Crew -> "Crew"
         is SimilarMedia -> "SimilarMedia"

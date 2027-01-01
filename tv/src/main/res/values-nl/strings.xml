@@ -254,6 +254,7 @@
     <string name="personScreen_alsoKnownAs">Ook Bekend Als</string>
     <string name="personScreen_born">Geboren</string>
     <string name="personScreen_crew">Crew</string>
+    <string name="personScreen_filterAll">Alle</string>
     <string name="personScreen_knownFor">Bekend Van</string>
     <string name="personScreen_personProfile">Persoonsprofiel</string>
     <string name="personScreen_yearsOld">jaar</string>
@@ -437,7 +438,6 @@
     <string name="filter_userScore">Gebruikersbeoordeling</string>
     <string name="filter_voteCount">Aantal stemmen</string>
     <string name="filter_studios">Studio\'s</string>
-    <string name="filter_networks">Netwerken</string>
     <string name="filter_region">Regio</string>
     <string name="filter_firstAirDate">Eerste uitzenddatum</string>
     <string name="filter_streamingServices">Streamingdiensten</string>

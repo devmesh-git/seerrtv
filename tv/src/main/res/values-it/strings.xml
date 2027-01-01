@@ -264,6 +264,7 @@
     <string name="personScreen_alsoKnownAs">Noto anche come</string>
     <string name="personScreen_born">Nascita</string>
     <string name="personScreen_crew">Troupe</string>
+    <string name="personScreen_filterAll">Tutti</string>
     <string name="personScreen_knownFor">Conosciuto per</string>
     <string name="personScreen_personProfile">Profilo persona</string>
     <string name="personScreen_yearsOld">anni</string>
@@ -509,7 +510,6 @@
     <string name="filter_userScore">Punteggio utenti</string>
     <string name="filter_voteCount">Numero di voti</string>
     <string name="filter_studios">Studi</string>
-    <string name="filter_networks">Reti televisive</string>
     <string name="filter_region">Regione</string>
     <string name="filter_firstAirDate">Prima messa in onda</string>
     <string name="filter_streamingServices">Servizi di streaming</string>

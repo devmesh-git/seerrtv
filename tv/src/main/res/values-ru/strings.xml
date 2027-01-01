@@ -265,6 +265,7 @@
     <string name="personScreen_alsoKnownAs">Также известен как</string>
     <string name="personScreen_born">Дата рождения</string>
     <string name="personScreen_crew">Съёмочная группа</string>
+    <string name="personScreen_filterAll">Все</string>
     <string name="personScreen_knownFor">Известен по</string>
     <string name="personScreen_personProfile">Профиль персоны</string>
     <string name="personScreen_yearsOld">лет</string>
@@ -514,7 +515,6 @@
     <string name="filter_userScore">Оценка пользователей</string>
     <string name="filter_voteCount">Количество голосов</string>
     <string name="filter_studios">Студии</string>
-    <string name="filter_networks">Телеканалы</string>
     <string name="filter_region">Регион</string>
     <string name="filter_firstAirDate">Дата премьеры</string>
     <string name="filter_streamingServices">Стриминговые сервисы</string>

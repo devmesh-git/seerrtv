@@ -253,6 +253,7 @@
     <string name="personScreen_alsoKnownAs">又名</string>
     <string name="personScreen_born">出生</string>
     <string name="personScreen_crew">工作人员</string>
+    <string name="personScreen_filterAll">全部</string>
     <string name="personScreen_knownFor">代表作品</string>
     <string name="personScreen_personProfile">人物简介</string>
     <string name="personScreen_yearsOld">岁</string>
@@ -434,7 +435,6 @@
     <string name="filter_userScore">用户评分</string>
     <string name="filter_voteCount">投票数</string>
     <string name="filter_studios">制作公司</string>
-    <string name="filter_networks">网络</string>
     <string name="filter_region">地区</string>
     <string name="filter_firstAirDate">首播日期</string>
     <string name="filter_streamingServices">流媒体服务</string>

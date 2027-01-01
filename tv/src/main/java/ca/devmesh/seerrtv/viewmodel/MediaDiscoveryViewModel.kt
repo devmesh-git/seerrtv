@@ -34,7 +34,6 @@ import ca.devmesh.seerrtv.data.getContentRatings
 import ca.devmesh.seerrtv.data.getKeyword
 import ca.devmesh.seerrtv.data.getLanguages
 import ca.devmesh.seerrtv.data.getMovieGenresForFilters
-import ca.devmesh.seerrtv.data.getNetworks
 import ca.devmesh.seerrtv.data.getRegions
 import ca.devmesh.seerrtv.data.getTVGenresForFilters
 import ca.devmesh.seerrtv.data.getWatchProviders
@@ -96,8 +95,6 @@ class MediaDiscoveryViewModel @Inject constructor(
     private val _availableGenres = MutableStateFlow<List<SeerrApiService.GenreResponse>>(emptyList())
     val availableGenres: StateFlow<List<SeerrApiService.GenreResponse>> = _availableGenres
 
-    private val _availableNetworks = MutableStateFlow<List<SeerrApiService.NetworkResponse>>(emptyList())
-    val availableNetworks: StateFlow<List<SeerrApiService.NetworkResponse>> = _availableNetworks
 
     private val _availableWatchProviders = MutableStateFlow<List<ca.devmesh.seerrtv.model.Provider>>(emptyList())
     val availableWatchProviders: StateFlow<List<ca.devmesh.seerrtv.model.Provider>> = _availableWatchProviders
@@ -970,17 +967,6 @@ class MediaDiscoveryViewModel @Inject constructor(
         }
     }
     
-    fun loadNetworks() {
-        viewModelScope.launch {
-            // Load first page of networks
-            when (val result = apiService.getNetworks(reset = true)) {
-                is ApiResult.Success -> _availableNetworks.value = result.data
-                is ApiResult.Error -> Log.e("MediaDiscoveryViewModel", "Failed to load networks", result.exception)
-                else -> {}
-            }
-        }
-    }
-
     fun loadWatchProviders(mediaType: MediaType, region: String) {
         val key = "$mediaType/$region"
         watchProvidersCache[key]?.let {
